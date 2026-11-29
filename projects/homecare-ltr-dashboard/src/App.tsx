@@ -9,6 +9,7 @@ import { RegionalDrilldown } from '@/pages/RegionalDrilldown';
 import { Detractors } from '@/pages/Detractors';
 import { Attributes } from '@/pages/Attributes';
 import { VocThemes } from '@/pages/VocThemes';
+import { Insights } from '@/pages/Insights';
 import { ReviewQueue } from '@/pages/ReviewQueue';
 import { Ask } from '@/pages/Ask';
 import { DailyPulse } from '@/pages/DailyPulse';
@@ -18,7 +19,7 @@ import { SCREENS } from '@/screens';
 
 const BUILT: Record<string, () => JSX.Element> = {
   '/': CommandCenter, '/trends': LtrTrends, '/regions': RegionalDrilldown, '/detractors': Detractors, '/attributes': Attributes,
-  '/voc': VocThemes, '/review': ReviewQueue, '/ask': Ask, '/slide': LtrSlide, '/subscriptions': Subscriptions, '/pulse': DailyPulse,
+  '/voc': VocThemes, '/insights': Insights, '/review': ReviewQueue, '/ask': Ask, '/slide': LtrSlide, '/subscriptions': Subscriptions, '/pulse': DailyPulse,
   '/data': DataManager, '/settings': Settings,
 };
 

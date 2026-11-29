@@ -120,6 +120,47 @@ Every survey that scores 0–8 costs 100 ÷ n points of LTR (0.5 pts when n = 20
 
 **VOC Themes → Services members want added** ranks services outside the standard visit (tankless and gas water heaters, roof-vented dryer vents, second-story work, gutters, light fixtures, garage doors, detectors…) by how many members mention them. A mention only counts when the comment asks for the service or says it wasn't covered (or is tagged Service-add or Exclusions), so “they changed my HVAC filter” doesn't count. It shows asked-to-add vs told-not-covered, this week, % that still scored 9–10, and when it was last seen, for FYTD, 13 weeks or the week. Click a service for its comments; the table exports to CSV/Excel. The service list lives in `src/analytics/serviceRequests.ts`.
 
+## Insights (for other teams)
+
+The **Insights** screen goes past the weekly numbers. It looks for what LTR is telling the teams that own the causes, and what's coming this week. **A card appears only when the data supports it; anything without evidence stays hidden.**
+
+**This week's outlook:** the chance the week in progress finishes at or above 93, and a likely range.
+- The final survey count is projected from how fast surveys usually arrive by this day of the week.
+- The 9–10 rate and its week-to-week swing come from the last 8 weeks (beta-binomial).
+- It was backtested on past weeks before it went in.
+
+**Friction hidden in 9s and 10s:** members who scored 9–10 but still described a problem a team owns. The associate saved the score, but the problem is still there and shows up before it costs LTR.
+
+**Where detractors come from:** whether a store's recent detractors predict its next ones (repeat stores) or not (program-wide causes).
+
+**For other teams:** one card per owner, built from what members wrote, never from the score alone:
+- P&L / Retention (cancel, refund, not worth it)
+- Product / P&L (what the plan covers)
+- Store sales & Marketing (what members were told at sign-up)
+- Training
+- Resources (tools, ladders, supplies on the truck)
+- Field Support (problems after the visit)
+- Contact Center & Technology (booking, confirmations)
+- Scheduling & routing (arrival, no-shows)
+
+A card shows only with **5+ mentions** and at least one of:
+- the members' LTR is **10+ points below** overall
+- **5+ promoters** described the problem
+- mentions are **rising**: 4+ in the last 4 weeks at 1.5× the rate of the 8 weeks before, or new
+
+Each card shows:
+- members and their LTR
+- share of all detractors
+- rising or hotspot flags (a division at 1.5× the others)
+- a suggested action and two redacted examples
+- **Copy brief**: a short note to send that team, with redacted quotes and store numbers only
+
+**Survey-day effect:** shown when the surveys answered on some days score 2+ standard errors lower (100+ surveys).
+
+**Callbacks for Field Support:** members in the last 14 days who described something broken or left wrong after a visit, whatever they scored.
+
+The keyword rules are in `src/analytics/insights.ts` (`OWNERS`). Each rule is tested against praise that uses the same words.
+
 ## Medallia topics (VOC Themes)
 
 The VOC Themes screen shows Medallia's own topic tags on the HomeCare+ comment for the week, next to the app's themes. Each week, export three files, one each for North, South and West.
@@ -351,6 +392,7 @@ Evidence for each item in the brief's checklist. `unit` = Vitest (`npm test`); `
 | Keyboard navigation; Ctrl+K palette | ✅ | e2e (palette navigation, visible focus, focus moves to content on navigation); drag-reorder has ▲/▼ buttons; Review Queue keys |
 | LTR Slide: FW41 values (91, ▼4, −2, 6 of 14, 20 scored 0–8, allowed 15, 198/11/9, divisions 94/89/87, trend colours) | ✅ | unit `slide/ltrMetrics.test.ts`; also checked against the real Tracker 1123 |
 | LTR Slide exports: combo chart on a secondary axis, drivers chart, talk track + back pocket, no comment parts, PNG 3840×2160 | ✅ | e2e |
+| Insights: evidence-gated team cards, friction in 9–10s, store concentration, survey-day effect, week outlook (backtested) | ✅ | unit `analytics/insights.test.ts`, e2e |
 | Daily Pulse: prompt structure, ≤ 2 minutes, Friday week recap, numbers verified on every day of a month | ✅ | unit `writing/pulse.test.ts`, e2e |
 | Detractors › Email SM: score, customer, phone, associate, Job ID, exact quote, Customer Information list; copies formatted HTML + plain text | ✅ | unit `writing/smEmail.test.ts`, e2e |
 | Phone layout: every screen fits an iPhone with no sideways scrolling; menu drawer; full-screen slide | ✅ | e2e `e2e/phone.cjs` |

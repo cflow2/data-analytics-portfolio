@@ -32,7 +32,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Single file opens from file://', (await page.title()).includes('HomeCare+'));
   // Empty states: with nothing loaded, every data screen names the files to upload.
   const emptyMissing = [];
-  for (const r of ['/', '/trends', '/regions', '/detractors', '/attributes', '/subscriptions', '/voc', '/slide', '/pulse', '/ask']) {
+  for (const r of ['/', '/trends', '/regions', '/detractors', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
     await page.goto(url + '#' + r); await page.waitForTimeout(500);
     const body = await main();
     if (!/Go to Data Manager|Upload these files|Nothing is loaded|No data/i.test(body) || /This screen hit a problem/.test(body)) emptyMissing.push(r);
@@ -134,6 +134,13 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
     /^Hi (\w+|\[SM first name\]),/.test(preview) && /We received a \d LTR detractor from DEMO \w+ \w+ following a HomeCare\+ appointment on \d\d\/\d\d\/\d\d with DEMO/.test(preview)
       && /Customer Information/.test(preview) && /Job ID: DEMO-J-/.test(preview) && /Associate: DEMO/.test(preview) && /(555-\d{3}-\d{4}|\[Customer phone\])/.test(preview)
       && /Thank You,/.test(preview) && /copied/i.test(copiedMsg) && copiedMark > 0, preview.split('\n').slice(0, 3).join(' | '));
+
+  // 4d. Insights for other teams (evidence-gated) and the week outlook
+  await page.goto(url + '#/insights'); await page.waitForTimeout(800);
+  const insText = await main();
+  check('Insights: week outlook, friction hidden in 9–10s, program-wide vs store, and team cards with a copyable brief',
+    /Will FW\d+ finish at 93\?/.test(insText) && /% chance/.test(insText) && /Friction hidden in 9s and 10s/i.test(insText) && /Where detractors come from/i.test(insText)
+      && /For other teams/i.test(insText) && (await page.locator('button:has-text("Copy brief")').count()) > 0, (insText.match(/Will FW\d+ finish[^\n]*\n[^\n]*\n[^\n]*/) ?? [''])[0].replace(/\n/g, ' '));
 
   // 5. Daily Pulse is built from surveys
   await page.goto(url + '#/pulse'); await page.waitForTimeout(600);
