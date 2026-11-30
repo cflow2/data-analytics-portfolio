@@ -8,10 +8,10 @@ const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)}%` : '�
 
 /**
  * Medallia Text Analytics › Top and Bottom Topics for the week, one export per division, next to the app's themes.
- * A comparison only; LTR comes from the Tracker.
+ * A comparison only; LTR comes from the survey responses.
  */
 export function MedalliaTopicsCard({ ds, fw, division }: { ds: Dataset; fw: number; division: string | null }) {
-  const all = ds.medalliaTopics ?? [];
+  const all = useMemo(() => ds.medalliaTopics ?? [], [ds.medalliaTopics]);
   const hasWeek = all.some((t) => t.fw === fw), hasYtd = all.some((t) => t.fw === 0);
   const [periodPick, setPeriod] = useState<'week' | 'ytd' | null>(null);
   // fw 0 = exports covering a longer range (imported as “Whole export range”)
@@ -46,7 +46,7 @@ export function MedalliaTopicsCard({ ds, fw, division }: { ds: Dataset; fw: numb
       {period === 'ytd' && !hasWeek && <p className="mb-2 text-xs text-muted">No FW{fw} exports yet; showing the year-to-date exports.</p>}
       <p className="mb-2 text-xs text-muted">
         Medallia’s own topic tags on the HomeCare+ comment (Text Analytics › Top and Bottom Topics). Impact is Medallia’s estimate of how much a topic moves Top 2 Box (LTR): positive helps, negative hurts.
-        A comparison for the app’s themes; LTR still comes from the Tracker.
+        A comparison for the app’s themes; LTR still comes from the survey responses.
       </p>
       <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs tnum">
         {check.map((x) => {

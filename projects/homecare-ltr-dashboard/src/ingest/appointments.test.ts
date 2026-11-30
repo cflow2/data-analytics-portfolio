@@ -154,6 +154,6 @@ describe('a Tracker saved as CSV', () => {
     const csv = 'LL,Score,Comment,Store,SM,Insights,Region,FW,FQ,FP\n11/22/26,7,no comment,2440,DEMO SM Avery,emailed SM,5,43,4,10\n';
     const p = pf(req('LTR Tracker1130.xlsx.csv', new TextEncoder().encode(csv).buffer as ArrayBuffer));
     expect(p.candidate?.kind).toBe('followup');
-    expect(p.build!.report.warnings.join(' ')).toMatch(/named like the LTR Tracker.*Upload the original LTR_Tracker \.xlsx/);
+    expect(p.build!.report.warnings.join(' ')).toMatch(/named like the LTR Tracker.*Medallia Responses export or the original LTR_Tracker \.xlsx/);
   });
 });

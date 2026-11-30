@@ -161,6 +161,8 @@ function buildSurveys(ctx: Ctx, rows: unknown[][], map: Record<string, number>, 
     const rawComment = cleanComment(get(row, map, 'comment'));
     if (ltr === null && !rawComment) { drop(r, 'No valid score and no comment'); continue; }
     if (ltr === null) r.noScore++;
+    // A Medallia export can include other survey programs; only HomeCare+ responses count.
+    if ('surveyProgram' in map) { const prog = cellText(get(row, map, 'surveyProgram')); if (prog && !/home\s*care/i.test(prog)) { drop(r, 'Not a HomeCare+ survey program'); continue; } }
     const storeNo = normalizeStoreNo(get(row, map, 'storeNo'));
     const givenId = cellText(get(row, map, 'surveyId'));
     // Without a survey ID, identical rows are different surveys: number them by occurrence (stable on re-upload).
@@ -790,7 +792,7 @@ export function parseFile(req: ParseRequest): ParsedFile {
       case 'followup':
         result.followups = buildFollowups(ctx, body, cand.map);
         if (/ltr[\s_-]*tracker/i.test(req.name) && /\.csv$/i.test(req.name))
-          report.warnings.push('This file is named like the LTR Tracker but only has the Detractors tab: saving the Tracker as .csv keeps one sheet. It was read as follow-ups. Upload the original LTR_Tracker .xlsx for LTR.');
+          report.warnings.push('This file is named like the LTR Tracker but only has the Detractors tab: saving the Tracker as .csv keeps one sheet. It was read as follow-ups. For LTR, upload the Medallia Responses export or the original LTR_Tracker .xlsx.');
         break;
       case 'store-map': result.stores = buildStores(ctx, body, cand.map); break;
       case 'appointments': result.appointments = buildAppointments(ctx, body, cand.map); break;

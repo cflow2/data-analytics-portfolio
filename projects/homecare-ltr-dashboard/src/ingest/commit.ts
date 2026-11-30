@@ -1,6 +1,6 @@
 /** Writes parsed records into IndexedDB: dedupes, merges sources, honours locked weeks, cross-checks follow-ups. */
 import { db as defaultDb, type HomeCareDB } from '@/db/db';
-import { countsForLtr } from '@/domain/survey';
+import { countsForLtr, isTrackerRecord } from '@/domain/survey';
 import type { FollowUpRecord, OriginalText, StoreRecord, SurveyRecord } from '@/domain/types';
 import { normalizeApptId, textKey } from './normalize';
 import type { FollowUpCheck, ParsedFile, TopicMeta, ValidationReport } from './types';
@@ -91,7 +91,7 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
       if (b.kind === 'tracker') {
         // Fold earlier Medallia/commentary rows for the same survey into the Tracker record.
         const secondary = new Map<string, SurveyRecord[]>();
-        for (const s of existing) if (!countsForLtr(s)) secondary.set(surveyKey(s), [...(secondary.get(surveyKey(s)) ?? []), s]);
+        for (const s of existing) if (!isTrackerRecord(s)) secondary.set(surveyKey(s), [...(secondary.get(surveyKey(s)) ?? []), s]);
         for (const s of incoming) {
           const prev = byId.get(s.id);
           if (prev?.attrs && !s.attrs) s.attrs = prev.attrs;
@@ -99,7 +99,7 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
           if (sec) { mergeInto(s, sec); deletes.push(sec.id); merged++; }
           puts.push(s);
         }
-        // A newer Tracker is the source of truth for the weeks it covers: Tracker surveys it no longer contains
+        // A newer Tracker replaces the Tracker copy for the weeks it covers: Tracker surveys it no longer contains
         // (dated on or before its last survey) were removed upstream, so they are removed here too.
         const incomingIds = new Set(incoming.map((x) => x.id));
         const lastDate = incoming.reduce((m, x) => (x.date > m ? x.date : m), '');
@@ -113,7 +113,7 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
           for (const x of gone) touchedWeeks.add(x.fw);
         }
       } else {
-        const primary = existing.filter(countsForLtr);
+        const primary = existing.filter(isTrackerRecord);
         const byAppt = new Map(primary.filter((s) => s.appointmentId).map((s) => [s.appointmentId!, s]));
         const byKey = new Map<string, SurveyRecord[]>();
         for (const s of primary) byKey.set(surveyKey(s), [...(byKey.get(surveyKey(s)) ?? []), s]);
@@ -124,7 +124,7 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
         const remap = new Map<string, string>();
         for (const s of incoming) {
           let target = byId.get(s.id);
-          if (target && !countsForLtr(target)) { puts.push(s); continue; } // same secondary row re-uploaded
+          if (target && !isTrackerRecord(target)) { puts.push(s); continue; } // same secondary row re-uploaded
           target ??= (s.appointmentId ? byAppt.get(s.appointmentId) : undefined);
           if (!target && s.storeNo) target = byKey.get(surveyKey(s))?.find((x) => !used.has(x.id));
           if (!target && s.comment) target = byComment.get(`${s.date}|${s.ltr}|${textKey(s.comment)}`);

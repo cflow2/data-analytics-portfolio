@@ -78,7 +78,7 @@ export function ValidationReportView({ report }: { report: ValidationReport }) {
         return (
           <Row key={c.fw} label={`FW${c.fw} LTR cross-check`} flag={gap !== null && (Math.abs(gap) >= 1 || c.medalliaN !== c.trackerN)}>
             Medallia {c.medalliaPct.toFixed(1)}% (n={c.medalliaN}) · Tracker {c.trackerPct === null ? 'not loaded' : `${c.trackerPct.toFixed(1)}% (n=${c.trackerN})`}
-            {gap !== null && <> · gap {gap >= 0 ? '+' : ''}{gap.toFixed(1)} pts. The Tracker is the source of truth.</>}
+            {gap !== null && <> · gap {gap >= 0 ? '+' : ''}{gap.toFixed(1)} pts. Small gaps come from timing and filters.</>}
           </Row>
         );
       })}

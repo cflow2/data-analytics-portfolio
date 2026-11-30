@@ -203,3 +203,40 @@ describe('a newer Tracker restates past weeks', () => {
     expect(await db.surveys.where('fw').equals(40).count()).toBe(all.filter((s) => s.fw === 40).length);
   }, 60_000);
 });
+
+describe('Medallia Responses count for LTR (Medallia is the source of truth)', () => {
+  const resp = file(/Responses/), tracker = file(/Tracker/);
+  const fw40 = async (d: HomeCareDB) => ltrSummary((await d.surveys.where('fw').equals(40).toArray()).filter(countsForLtr).map((x) => x.ltr));
+
+  it('Medallia alone gives LTR, with no Tracker loaded', async () => {
+    const d = new HomeCareDB('medallia-only');
+    await commitParsed(parseFile(req(resp.name, resp.data)), { database: d });
+    const s = await fw40(d);
+    expect(s.n).toBeGreaterThan(0);
+    expect(s.pct).not.toBeNull();
+  });
+
+  it.each([['Medallia, then Tracker', [resp, tracker]], ['Tracker, then Medallia', [tracker, resp]]])('%s: each survey counts once', async (_l, order) => {
+    const d = new HomeCareDB(`medallia-order-${_l}`);
+    for (const f of order) await commitParsed(parseFile(req(f.name, f.data)), { database: d });
+    const s = await fw40(d);
+    expect(s.n).toBe(131);
+    const ids = (await d.surveys.toArray()).filter(countsForLtr).map((x) => x.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('drops rows from other survey programs', () => {
+    const aoa = [
+      ['Response Date', 'Store Number', 'Likelihood to Recommend', 'Comment', 'Survey Program'],
+      ['11/2/2026', '1234', 10, 'Great visit', 'MyLowe’s Rewards HomeCare+'],
+      ['11/2/2026', '1234', 3, 'Store checkout', 'In-Store Experience'],
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Responses');
+    const buf = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+    const p = parseFile(req('Medallia Responses demo.xlsx', buf));
+    expect(p.candidate?.kind).toBe('medallia-responses');
+    expect(p.build!.surveys).toHaveLength(1);
+    expect(p.build!.surveys[0].ltr).toBe(10);
+  });
+});

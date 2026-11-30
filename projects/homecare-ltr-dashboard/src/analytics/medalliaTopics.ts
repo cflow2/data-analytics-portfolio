@@ -2,7 +2,7 @@
  * Medallia Text Analytics topics next to the app's own themes, for one fiscal week.
  * Medallia tags the HomeCare+ comment with its Lowe's topic pool ("Associate - Professionalism", "Plumbing - Water Heaters");
  * the app tags the same comments with its keyword rules. Showing both side by side catches what either one misses.
- * Comparison only: LTR always comes from the Tracker.
+ * Comparison only: LTR always comes from the survey responses (Medallia Responses / Tracker).
  */
 import type { MedalliaTopic, SurveyRecord, ThemeTag } from '@/domain/types';
 import { countsForLtr } from '@/domain/survey';

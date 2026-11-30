@@ -51,7 +51,7 @@ Requires Node 20+. The two `e2e` scripts need Playwright (`npm i -D playwright &
 | Sample-size flags (<5 No trend, 5–9 Directional, ≥30 Strong); no colour when n < 5 | `src/lib/ltr.ts`; thresholds in **Settings** | `src/lib/ltr.test.ts` |
 | Benchmark 93% | **Settings** | — |
 | 4-5-4 calendar, Sat–Fri weeks, FW1 = 2026-01-31, WBR = week end + 5 days, quarter = ⌈FW ÷ 13⌉ | `src/lib/fiscal.ts`; FY start in **Settings** (for FY27) | `src/lib/fiscal.test.ts` (also checked against the Tracker's `Fiscal Calendar` sheet on import) |
-| LTR source of truth = Tracker `Likelihood to Recommend`; `Score` (100/0) is checked, not used | `src/ingest/parse.ts`, `src/domain/survey.ts` | `src/ingest/pipeline.test.ts` |
+| LTR source of truth = Medallia Responses (HomeCare+ survey program only) and/or the Tracker `Likelihood to Recommend`, one count per survey; `Score` (100/0) is checked, not used | `src/ingest/parse.ts`, `src/domain/survey.ts` | `src/ingest/pipeline.test.ts` |
 | District from the store→district mapping, never from Lowe's Market | `src/ingest/parse.ts` | `src/ingest/tracker.test.ts` |
 | A newer Tracker replaces the weeks it covers (removed surveys are deleted and reported) | `src/ingest/commit.ts` | `src/ingest/pipeline.test.ts` (“a newer Tracker restates past weeks”) |
 | Points lost per theme = 100 × (0–8 surveys with that primary theme) ÷ n | `src/analytics/pointsLost.ts` | `src/analytics/pointsLost.test.ts` |
@@ -83,7 +83,7 @@ Headers are matched fuzzily (case, spaces, curly quotes). If a required column i
 
 Each import produces a **validation report**: rows read/kept/dropped and why, dates and fiscal weeks found, Score vs LTR disagreements, the Tracker non-promoter count vs the follow-up file (naming missing surveys), unmapped stores, and redaction counts.
 
-**Source of truth:** LTR is computed only from Tracker rows (`Likelihood to Recommend`; the `Score` column is checked against it and disagreements are listed).
+**Source of truth:** Medallia is the system of record; the LTR Tracker is a copy of it. LTR is computed from survey responses loaded from the **Medallia Responses export** (rows whose Survey Program isn't HomeCare+ are dropped) and/or the **LTR Tracker** (`Likelihood to Recommend`; its `Score` column is checked and disagreements are listed). Either file alone is enough. When both are loaded, a Medallia response is folded into its Tracker row (by survey ID, appointment, date + store + score, or comment), so each survey counts once whichever file is uploaded first. Commentary rows add comments only and never count.
 
 **A newer Tracker replaces the weeks it covers.** Tracker surveys that an earlier Tracker had but the new one doesn't (dated on or before the new file's last survey) are removed, and the report lists them by week. This happens in practice: consecutive weekly Trackers have dropped surveys from earlier weeks. The LTR Slide's validation panel and Back pocket flag any week that changed after it was presented (compared with the saved snapshot).
 

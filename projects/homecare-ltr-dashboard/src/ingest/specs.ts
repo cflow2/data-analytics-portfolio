@@ -67,6 +67,7 @@ export const SPECS: KindSpec[] = [
       { key: 'storeName', label: 'Store (name)', required: false, aliases: ['store name'] },
       { key: 'appointmentId', label: 'Appointment ID', required: false, aliases: ['appointment id'] },
       { key: 'jobId', label: 'Job ID (Project number)', required: false, aliases: ['project number', 'job id', 'job #', 'job number'] },
+      { key: 'surveyProgram', label: 'Survey program', required: false, aliases: ['survey program', 'program'] },
       { key: 'customerName', label: 'Customer name', required: false, aliases: ['customer name', 'customer full name', 'member name', 'client name', 'customer'] },
       { key: 'customerFirst', label: 'Customer first name', required: false, aliases: ['customer first name', 'first name', 'firstname'] },
       { key: 'customerLast', label: 'Customer last name', required: false, aliases: ['customer last name', 'last name', 'lastname'] },

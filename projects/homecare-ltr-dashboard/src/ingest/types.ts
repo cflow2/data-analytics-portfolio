@@ -19,7 +19,7 @@ export interface ValidationReport {
   fwMismatches?: number;
   noScore?: number;
   followupCheck?: FollowUpCheck[];
-  /** Medallia Analytics LTR vs Tracker LTR for the same week (the Tracker is the source of truth). */
+  /** Medallia Analytics LTR vs the loaded survey responses for the same week (a consistency check). */
   medalliaLtrCheck?: { fw: number; medalliaPct: number; medalliaN: number; trackerPct: number | null; trackerN: number }[];
   unmappedStores?: string[];
   storesFromSheets?: number;

@@ -19,7 +19,7 @@ export type SurveySource = 'tracker' | 'medallia' | 'commentary' | 'demo';
 
 export interface SurveyRecord {
   id: string;
-  /** Only Tracker (and demo) records count toward LTR; the Tracker is the source of truth. */
+  /** Tracker and Medallia Responses records count toward LTR (Medallia is the source of truth; two copies of one survey are merged). Commentary rows add comments only. */
   source?: SurveySource;
   fw: number;
   date: ISODate;
