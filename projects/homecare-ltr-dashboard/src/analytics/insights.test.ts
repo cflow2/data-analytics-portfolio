@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SurveyRecord } from '@/domain/types';
-import { buildInsights, concentration, finishOdds, ownerBrief, ownerMatches, weekdayEffect, weeklySteadiness, weekOutlook } from './insights';
+import { SCOPE_REASONS, buildInsights, concentration, wbrLines, wbrText, finishOdds, ownerBrief, ownerMatches, weekdayEffect, weeklySteadiness, weekOutlook } from './insights';
 import { addDays } from '@/lib/dates';
 import { weekStart } from '@/lib/fiscal';
 
@@ -122,5 +122,27 @@ describe('patterns', () => {
     for (let d = 0; d < 3; d++) for (let i = 0; i < 20; i++) s.push(sv(39, i < 18 ? 10 : 6, '', { date: addDays(weekStart(39), d) }));
     const o = weekOutlook(s, 39, addDays(weekStart(39), 2), 93)!;
     expect(o.budget).toEqual({ allowed: 9, left: 3, expected: 4 }); // 140 × 7% = 9; 6 so far; 80 left × 5%
+  });
+
+  it('reason breakdowns, weekly trend and the WBR lines', () => {
+    const s: SurveyRecord[] = [];
+    for (let fw = 1; fw <= 12; fw++) for (let i = 0; i < 20; i++) s.push(sv(fw, 10));
+    for (let i = 0; i < 4; i++) s.push(sv(11, 4, 'My dryer vent goes through the roof so it was not covered'));
+    for (let i = 0; i < 3; i++) s.push(sv(12, 10, 'Great tech; the tankless water heater is not covered though'));
+    for (let i = 0; i < 2; i++) s.push(sv(12, 6, 'Gas water heater is excluded, not worth it, cancelling my membership'));
+    const ins = buildInsights(s, 12, () => 'WEST');
+    expect(ins.scopeReasons.map((r) => [r.id, r.detractors, r.promoters])).toEqual([['roof', 4, 0], ['tankless', 0, 3], ['gas', 2, 0]]);
+    expect(SCOPE_REASONS.map((r) => r.id)).toContain('few');
+    const scope = ins.owners.find((o) => o.def.id === 'scope')!;
+    expect(scope.def.wbr).toBe('Pilots & Contact Center (exclusions)');
+    expect(scope.trend).toHaveLength(12);
+    expect(scope.trend[10].rate).toBeGreaterThan(0);
+    const lines = wbrLines(ins, null, 93);
+    expect(lines[0].section).toBe('LTR');
+    const sc = lines.find((l) => l.section === 'Pilots & Contact Center (exclusions)')!;
+    expect(sc.line).toMatch(/^Services members expected but the plan doesn’t cover \(9 members\): their LTR 33% \(\+\d\.\d pts at stake\)\. New: .*none in the 8 before\. Top reasons: roof-routed dryer vent \(4, 4 scored 0–8\), tankless water heater \(3, 0 scored 0–8\), gas or propane appliance \(2, 2 scored 0–8\)\./);
+    const text = wbrText(lines, ins.window);
+    expect(text.startsWith('HomeCare+ LTR evidence for the WBR (FW1–FW12)')).toBe(true);
+    expect(text).toMatch(/\nPilots & Contact Center \(exclusions\)\n• Services members expected/);
   });
 });

@@ -27,6 +27,7 @@
   --c-watch-ink: #5c3d00;
   --c-act: #a64d0d;
   --c-stable: #e6e9ee;
+  --c-neutral: #c3cad5;
   --c-focus: #0d4e9e;
   color-scheme: light;
 }
@@ -48,6 +49,7 @@
   --c-watch-ink: #3d2900;
   --c-act: #f2a160;
   --c-stable: #2a3a57;
+  --c-neutral: #3a4a66;
   --c-focus: #7fb0f0;
   color-scheme: dark;
 }
@@ -70,6 +72,7 @@
   --color-watch-ink: var(--c-watch-ink);
   --color-act: var(--c-act);
   --color-stable: var(--c-stable);
+  --color-neutral: var(--c-neutral);
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, sans-serif;
   /* Five-step type scale: 32 / 24 / 18 / 14 / 12 */

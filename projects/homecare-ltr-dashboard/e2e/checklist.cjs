@@ -138,9 +138,10 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   // 4d. Insights for other teams (evidence-gated) and the week outlook
   await page.goto(url + '#/insights'); await page.waitForTimeout(800);
   const insText = await main();
-  check('Insights: week outlook, friction hidden in 9–10s, program-wide vs store, 7–8 lever, LTR points per team, copyable briefs',
-    /Will FW\d+ finish at 93\?/.test(insText) && /% chance/.test(insText) && /Friction hidden in 9s and 10s/i.test(insText) && /Where detractors come from/i.test(insText)
-      && /For other teams/i.test(insText) && (await page.locator('button:has-text("Copy brief")').count()) > 0 && /lukewarm 7s and 8s/i.test(insText) && /LTR points at stake/i.test(insText) && /cost about [\d.]+ LTR points/.test(insText), (insText.match(/Will FW\d+ finish[^\n]*\n[^\n]*\n[^\n]*/) ?? [''])[0].replace(/\n/g, ' '));
+  const insFlags = { outlook: /Will FW\d+ finish at 93\?/.test(insText), pct: /% chance|\d+%\s*(Likely|Leaning|Toss|Unlikely)/.test(insText), friction: /Friction hidden in 9s and 10s/i.test(insText), where: /Where detractors come from/i.test(insText), teams: /For other teams/i.test(insText), brief: await page.locator('button:has-text("Copy brief")').count(), pts: /LTR points at stake · FYTD/i.test(insText), wbr: await page.locator('button:has-text("Copy for WBR")').count(), chip: /WBR · /i.test(insText), canvas: await page.locator('main canvas').count(), luke: /lukewarm 7s and 8s/i.test(insText) };
+  check('Insights (graphical): outlook, LTR points chart, 7–8 lever, friction, store vs program, WBR-tagged team cards with sparklines, Copy for WBR',
+    Object.values(insFlags).every((x) => (typeof x === 'number' ? x > 0 : x)) && insFlags.wbr === 1 && insFlags.canvas >= 2,
+    (insText.match(/Will FW\d+ finish[^\n]*\n[^\n]*\n[^\n]*/) ?? [''])[0].replace(/\n/g, ' '));
 
   // 5. Daily Pulse is built from surveys
   await page.goto(url + '#/pulse'); await page.waitForTimeout(600);

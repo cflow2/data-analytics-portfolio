@@ -174,6 +174,24 @@ Each card shows:
 
 The keyword rules are in `src/analytics/insights.ts` (`OWNERS`). Each rule is tested against praise that uses the same words.
 
+### Insights layout and the WBR
+
+**Charts on the screen:**
+- **Outlook:** a large percentage with the likely-finish range drawn against 93 and today's position.
+- **LTR points at stake:** one bar per team cause (blue), the combined total (grey) and the 7–8s (orange).
+- **7–8 composition:** said nothing / praised / raised a problem.
+- **Friction in 9–10s:** by team.
+- **Repeat stores vs program-wide:** the two detractor rates side by side.
+- **Team cards:** each has a 12-week sparkline (mentions per 100 comments).
+- **What the plan didn't cover:** stacked bars by reason (roof-routed dryer vent, gas/propane, tankless, height/2nd floor, member supplies parts, few services apply), split 0–8 vs 9–10.
+- **What went wrong after the visit:** the same, by service (water heater, dryer vent, detectors, garage door, breaker/lighting).
+- **LTR by survey day:** days below 93 in red, with the 93 line.
+- Every chart has Copy PNG, Copy data and View as table.
+
+**WBR tie-in:**
+- Each finding carries the WBR section it belongs in: P&L (cancellations); Pilots & Contact Center (exclusions); Selling stores & Marketing; Training; Fleet & Assets (tools, ladders); Field Support; Technology & Contact Center; Capacity & scheduling; Regional performance; LTR.
+- **Copy for WBR** drafts one line of evidence per section for the deck, covering only sections that have evidence.
+
 ## Medallia topics (VOC Themes)
 
 The VOC Themes screen shows Medallia's own topic tags on the HomeCare+ comment for the week, next to the app's themes. Each week, export three files, one each for North, South and West.

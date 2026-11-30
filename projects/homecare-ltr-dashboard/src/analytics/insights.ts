@@ -10,48 +10,60 @@ import type { SurveyRecord, ThemeTag } from '@/domain/types';
 import { addDays, weekday, type ISODate } from '@/lib/dates';
 import { weekStart } from '@/lib/fiscal';
 
-export interface OwnerDef { id: string; owner: string; what: string; re: RegExp; action: string }
+export interface OwnerDef {
+  id: string; owner: string; what: string; re: RegExp; action: string;
+  /** the WBR section this belongs in */
+  wbr: string;
+}
 
 export const OWNERS: OwnerDef[] = [
   {
     id: 'churn', owner: 'P&L / Retention', what: 'Members saying they’ll cancel, want a refund, or it isn’t worth it',
     re: /\bcancel(l?ing|l?ed)? (my|the|our|this)? ?(membership|subscription|plan|service|homecare)|\bwill (not|n'?t) (renew|continue)|\bwon'?t (renew|continue|be renewing)|\bnot (going to|gonna) renew|\b(don'?t|do not) (know|think) (if|that) i('?ll| will) (continue|renew|keep)|\bwill be cancel|\brefund|\bnot worth (it|the|\$)|\bwaste of (money|time)|\bmy money back/,
     action: 'A retention call list: these members are telling us they may not renew.',
+    wbr: 'P&L (cancellations)',
   },
   {
     id: 'scope', owner: 'Product / P&L (what the plan covers)', what: 'Services members expected but the plan doesn’t cover',
     re: /\bnot covered|\bisn'?t covered|\bwasn'?t covered|\bnot included|\bexclu(ded|sion)|\btankless|\bgas (water heater|dryer|appliance|hot water|heater)|\b(second|2nd|upper) (floor|story|level)|\bonly (able to )?(use|schedule|get|do) (\d|one|two|three|half)\b|\b(\d|two|three|four) of (the )?(7|seven)\b|\blimited in what|\bcould(n'?t| not) (service|do) (my|the|our)/,
     action: 'Evidence for which services to add or price, and which members are at risk because a core reason they joined isn’t covered.',
+    wbr: 'Pilots & Contact Center (exclusions)',
   },
   {
     id: 'sales', owner: 'Store sales & Marketing (what members were told)', what: 'Members who say they weren’t told how the plan works when they signed up',
     re: /\b(wasn'?t|was not|weren'?t|were not) (told|informed|made aware)|\bno idea (that|the|what)|\bdidn'?t realize|\bdid not realize|\bmisleading|\badvertis\w* (did not|didn'?t|said|says)|\bwhen i signed up|\bsales (associate|person|rep)\b.{0,40}(said|told|didn'?t|did not)|\bhomeowner (has|had|must|needs?) to (have|provide|supply|buy)|\bhad to (buy|purchase|provide) (the|my|our)? ?(own )?(filter|batter|supplies|parts)/,
     action: 'Tighten the sign-up conversation: supplies are the member’s, gas and tankless aren’t covered, what a visit includes.',
+    wbr: 'Selling stores & Marketing',
   },
   {
     id: 'training', owner: 'Training', what: 'Associates who didn’t seem to know how to do the work',
     re: /\b(not|wasn'?t|weren'?t|didn'?t seem( to be)?) (very )?knowledgeable|\bdidn'?t know how|\bdid not know how|\bunsure (of )?how|\bnot sure how to|\blearning curve|\binexperienc|\b(needs?|could use) (more |additional |better |some )?training|\bnot (properly |well )?trained|\black(ed|ing)? (of )?(knowledge|confidence|experience)|\bhad to (tell|show|explain to) (him|her|them)|\b(youtube|a video) to/,
     action: 'Task-level coaching: which tasks members saw associates struggle with (water heater flush, filters, detectors).',
+    wbr: 'Training',
   },
   {
     id: 'resources', owner: 'Resources (tools, ladders, supplies on the truck)', what: 'Work not done because the associate lacked the right tool, ladder or part',
     re: /\b(didn'?t|did not|doesn'?t) have (the |a |an |any )?(right |proper |correct |tall |long |big |enough )?(tools?|ladder|equipment|supplies|parts?|brush|vacuum|cord)\b|\b(ladder|tools?|equipment) (was|were|is) (not|too)\b|\b(not|wasn'?t) tall enough|\b(didn'?t|did not) have (a|an|the) \w+ enough (ladder|tool|cord)|\bproper (tools|equipment)|\bstock (their|the) trucks|\bwrong (filter|size|part|batter)|\bhad to (lend|give|loan) (him|her|them)|\bborrow(ed)? (my|our)|\b(medium|bigger|taller|longer) ladder/,
     action: 'Equip the trucks: which tools and ladder sizes keep jobs from being finished.',
+    wbr: 'Fleet & Assets (tools, ladders)',
   },
   {
     id: 'field', owner: 'Field Support (problems after the visit)', what: 'Something broken, disconnected or left wrong after the visit',
     re: /\b(after|since) (the|he|she|they|your|this) (visit|service|cleaning|flush|left|came)\b.{0,60}(not working|stopped|won'?t|doesn'?t work|leak|beep|broke|fall|tripped)|\b(not|wasn'?t|weren'?t) (re)?(installed|connected|reconnected|put back|turned back on)\b|\bleft .{0,25}(unplugged|disconnected|on the floor)|\bbreaker\b|\b(started|keeps?) (beeping|leaking|falling)|\b(broke|damaged|scratched|dented) (my|the|our)\b/,
     action: 'Callbacks and possible claims: a member may still have something not working at home.',
+    wbr: 'Field Support',
   },
   {
     id: 'booking', owner: 'Contact Center & Technology (booking, confirmations)', what: 'Trouble booking online, confirming, or reaching someone by phone',
     re: /\b(schedul|book)\w* (it )?(online|on line|through the app|on the app|on the website)\b.{0,40}(difficult|hard|confus|error|couldn'?t|could not|unable)|\b(online|website|the app)\b.{0,40}(difficult|hard to|confus|error|wouldn'?t|couldn'?t|didn'?t work|not work)|\b(difficult|hard|confusing|unable|couldn'?t|could not) (to )?(get .{0,15})?(schedul|book|confirm|order|reach)|\bnever (got|received) (a|an|the|any) (email|text|call|confirmation)|\bauto(matically)?.?cancel|\bwould be cancel|\bon hold\b|\bhold (time|for)|\b(called|calling|call) (customer service|the store|the 800|several|multiple)|\btransferred|\bphone (assistant|rep|agent|support)/,
     action: 'Fix the booking path: online scheduling errors, missing confirmations, auto-cancel messages, phone transfers.',
+    wbr: 'Technology & Contact Center',
   },
   {
     id: 'arrival', owner: 'Scheduling & routing (arrival, no-shows)', what: 'No-shows, late arrivals and arrivals outside the window',
     re: /\bno.?show|\bnever (showed|came|arrived)|\bdidn'?t show|\bdid not show|\b(nobody|no one) (came|showed)|\b(hours?|\d+ minutes) late\b|\bshowed up late|\barrived late|\boutside (the|my) (window|time)|\bwaited (all day|for hours|\d+ hours)|\bdidn'?t call (to|ahead|before)|\bno (call|heads.?up)\b/,
     action: 'Route and capacity: which stores miss arrival windows or appointments.',
+    wbr: 'Capacity & scheduling',
   },
 ];
 
@@ -76,6 +88,8 @@ export interface OwnerInsight {
   /** mentions per 100 commented surveys: last 4 weeks vs the 8 before */
   recent: number; before: number; rising: boolean;
   examples: SurveyRecord[];
+  /** mentions per 100 commented surveys, the last 12 weeks up to the report week */
+  trend: { fw: number; rate: number }[];
   /** division with the most mentions per survey, when it's at least 1.5× the others */
   hotspot: { division: string; rate: number; others: number } | null;
   evidence: string[];
@@ -90,6 +104,10 @@ export interface Insights {
   /** every 0–8 that any team card covers (each survey once): the points all team-owned causes cost together */
   teamPoints: { detractors: number; points: number };
   lukewarm: Lukewarm | null;
+  /** what members said the plan didn't cover, by reason (0–8 vs 9–10) */
+  scopeReasons: Reason[];
+  /** what went wrong after the visit, by service */
+  fieldReasons: Reason[];
   weekday: WeekdayEffect | null;
   concentration: Concentration | null;
 }
@@ -109,6 +127,39 @@ export interface Lukewarm {
   twoAWeek: number;
   /** most common themes in their comments (theme id, count), praise excluded */
   reasons: { theme: string; count: number }[];
+}
+
+export interface Reason { id: string; label: string; detractors: number; promoters: number; total: number }
+
+/** Why the plan didn't cover it, in the Contact Center's exclusion categories. First match wins. */
+export const SCOPE_REASONS: { id: string; label: string; re: RegExp }[] = [
+  { id: 'roof', label: 'Roof-routed dryer vent', re: /\broof|attic/ },
+  { id: 'tankless', label: 'Tankless water heater', re: /tankless/ },
+  { id: 'gas', label: 'Gas or propane appliance', re: /\bgas\b|propane/ },
+  { id: 'height', label: 'Height, ladder or 2nd floor', re: /(second|2nd|upper) (floor|story|level)|too high|ceiling|height|ladder|reach/ },
+  { id: 'supplies', label: 'Member had to supply parts', re: /supplies|(buy|provide|purchase|own) .{0,20}(filter|batter)|(filter|batter)\w* .{0,20}(buy|provide|purchase)/ },
+  { id: 'few', label: 'Few of the services apply', re: /only .{0,15}\b(\d|one|two|three|half)\b.{0,5} of|\b(\d|two|three|four) of (the )?(7|seven)\b|could only (use|do|schedule)|limited in what/ },
+];
+
+/** What went wrong after the visit, by service (Field Support's damage categories). First match wins. */
+export const FIELD_REASONS: { id: string; label: string; re: RegExp }[] = [
+  { id: 'water-heater', label: 'Water heater (no hot water, pilot, leak)', re: /water heater|hot water|pilot|flush/ },
+  { id: 'dryer', label: 'Dryer vent / dryer', re: /dryer|\bvent/ },
+  { id: 'detectors', label: 'Smoke detectors & batteries', re: /smoke|detector|alarm|beep|batter/ },
+  { id: 'garage', label: 'Garage door', re: /garage/ },
+  { id: 'electrical', label: 'Breaker, outlets & lighting', re: /breaker|outlet|light|bulb|fixture|power/ },
+];
+
+function breakdown(items: SurveyRecord[], defs: { id: string; label: string; re: RegExp }[]): Reason[] {
+  const out = new Map<string, Reason>();
+  for (const s of items) {
+    const t = s.comment.toLowerCase().replace(/[’‘]/g, "'");
+    const d = defs.find((x) => x.re.test(t)) ?? { id: 'other', label: 'Other' };
+    const r = out.get(d.id) ?? { id: d.id, label: d.label, detractors: 0, promoters: 0, total: 0 };
+    r.total++; if (s.ltr! <= 8) r.detractors++; else r.promoters++;
+    out.set(d.id, r);
+  }
+  return [...out.values()].sort((a, b) => (a.id === 'other' ? 1 : b.id === 'other' ? -1 : b.total - a.total));
 }
 
 export interface WeekdayEffect { days: { day: number; n: number; ltr: number }[]; low: { label: string; n: number; ltr: number; rest: number; z: number } }
@@ -155,7 +206,7 @@ export function buildInsights(surveys: SurveyRecord[], toFw: number, divisionOf:
     if (hotspot) evidence.push('hotspot');
     return {
       def, mentions: hit.length, detractors: det, promoters: prom, ltr, shareOfDetractors: pct(det, dets.length), points: pct(det, n),
-      recent, before, rising, examples: [...hit].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), hotspot, evidence,
+      recent, before, rising, trend: Array.from({ length: 12 }, (_, i) => toFw - 11 + i).filter((w) => w >= 1).map((w) => ({ fw: w, rate: rate(w, w) })), examples: [...hit].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), hotspot, evidence,
     };
   }).filter((o) => o.evidence.some((e) => e !== 'hotspot')) // a hotspot alone isn't evidence of a problem
     .sort((a, b) => b.detractors - a.detractors || b.mentions - a.mentions);
@@ -166,6 +217,9 @@ export function buildInsights(surveys: SurveyRecord[], toFw: number, divisionOf:
   return {
     window: { fromFw: 1, toFw }, base, owners, absorbed: { total: absorbedIds.size, promoters: scored.filter((s) => s.ltr! >= 9).length },
     teamPoints: { detractors: teamDets, points: pct(teamDets, n) }, lukewarm: lukewarm(scored, dets.length, toFw, tags),
+    // reasons come from the matching comments plus anything the tagger filed under exclusions / damage
+    scopeReasons: breakdown(commented.filter((s) => matches.get(s.id)!.includes('scope') || ['exclusions'].includes(tags.get(s.id)?.primary ?? '') || !!tags.get(s.id)?.secondary.includes('exclusions')), SCOPE_REASONS),
+    fieldReasons: breakdown(commented.filter((s) => matches.get(s.id)!.includes('field') || tags.get(s.id)?.primary === 'damage'), FIELD_REASONS),
     weekday: weekdayEffect(scored), concentration: concentration(scored, toFw),
   };
 }
@@ -331,9 +385,38 @@ export function ownerBrief(o: OwnerInsight, base: Insights['base'], window: Insi
   ];
   if (o.detractors) lines.push(`• ${o.detractors} of them scored 0–8: ${o.shareOfDetractors.toFixed(0)}% of all ${base.detractors} detractors, worth about ${o.points.toFixed(1)} LTR points.`);
   if (o.promoters) lines.push(`• ${o.promoters} still scored 9–10 but described the problem; the associate absorbed it.`);
-  if (o.rising) lines.push(`• Rising: ${o.recent.toFixed(1)} mentions per 100 comments in the last 4 weeks vs ${o.before.toFixed(1)} in the 8 before.`);
+  if (o.rising) lines.push(o.before === 0 ? `• New: ${o.recent.toFixed(1)} mentions per 100 comments in the last 4 weeks, none in the 8 before.` : `• Rising: ${o.recent.toFixed(1)} mentions per 100 comments in the last 4 weeks vs ${o.before.toFixed(1)} in the 8 before.`);
   if (o.hotspot) lines.push(`• Most often in ${o.hotspot.division.charAt(0) + o.hotspot.division.slice(1).toLowerCase()}: ${o.hotspot.rate.toFixed(1)} per 100 comments vs ${o.hotspot.others.toFixed(1)} elsewhere.`);
   lines.push(`• Suggested: ${o.def.action}`, '', 'Examples (redacted):');
   for (const s of o.examples) lines.push(`  “${s.comment.replace(/\s+/g, ' ').slice(0, 220)}${s.comment.length > 220 ? '…' : ''}” (score ${s.ltr}, ${storeName(s.storeNo)}, FW${s.fw})`);
   return lines.join('\n');
+}
+
+/**
+ * One line of LTR evidence per WBR section, for pasting into the deck. Only sections with evidence get a line.
+ * Plain text, no customer names; numbers are the same ones the Insights screen shows.
+ */
+export function wbrLines(ins: Insights, outlook: WeekOutlook | null, benchmark: number): { section: string; line: string }[] {
+  const out: { section: string; line: string }[] = [];
+  const div = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
+  const b = ins.base;
+  out.push({ section: 'LTR', line: `FYTD LTR ${b.ltr.toFixed(1)}% on ${b.n.toLocaleString('en-US')} surveys. ${ins.lukewarm ? `7–8s are ${ins.lukewarm.shareOfDetractors.toFixed(0)}% of detractors (+${ins.lukewarm.points.toFixed(1)} pts at stake); converting two a week ≈ +${ins.lukewarm.twoAWeek.toFixed(1)} pts.` : ''}${outlook ? ` FW${outlook.fw} outlook: ${Math.round(outlook.chance * 100)}% chance of finishing at ${benchmark} (likely ${outlook.likely[0].toFixed(1)}–${outlook.likely[1].toFixed(1)}%).` : ''}`.trim() });
+  for (const o of ins.owners) {
+    const bits = [`${o.def.what} (${o.mentions} members): their LTR ${o.ltr.toFixed(0)}% (+${o.points.toFixed(1)} pts at stake).`];
+    if (o.promoters >= 5) bits.push(`${o.promoters} of them still scored 9–10.`);
+    if (o.rising) bits.push(o.before === 0 ? `New: ${o.recent.toFixed(1)} per 100 comments in the last 4 weeks, none in the 8 before.` : `Rising: ${o.recent.toFixed(1)} per 100 comments in the last 4 weeks vs ${o.before.toFixed(1)}.`);
+    if (o.hotspot) bits.push(`Most in ${div(o.hotspot.division)}.`);
+    if (o.def.id === 'scope' && ins.scopeReasons.length) bits.push(`Top reasons: ${ins.scopeReasons.filter((r) => r.id !== 'other').slice(0, 3).map((r) => `${r.label.toLowerCase()} (${r.total}, ${r.detractors} scored 0–8)`).join(', ')}.`);
+    if (o.def.id === 'field' && ins.fieldReasons.length) bits.push(`By service: ${ins.fieldReasons.filter((r) => r.id !== 'other').slice(0, 3).map((r) => `${r.label.split(' (')[0].toLowerCase()} (${r.total})`).join(', ')}.`);
+    out.push({ section: o.def.wbr, line: bits.join(' ') });
+  }
+  if (ins.weekday) out.push({ section: 'Capacity & scheduling', line: `Surveys answered ${ins.weekday.low.label} score ${ins.weekday.low.ltr.toFixed(1)}% vs ${ins.weekday.low.rest.toFixed(1)}% on other days (${ins.weekday.low.n} surveys, ${ins.weekday.low.z.toFixed(1)} SE).${/sunday|monday/i.test(ins.weekday.low.label) ? ' Relevant before adding Sunday/Monday availability.' : ''}` });
+  if (ins.concentration?.systemic) out.push({ section: 'Regional performance', line: `Detractors are program-wide, not repeat stores: ${ins.concentration.flaggedRate.toFixed(1)}% vs ${ins.concentration.otherRate.toFixed(1)}% at stores with and without a recent detractor.` });
+  return out;
+}
+
+export function wbrText(lines: { section: string; line: string }[], window: Insights['window']): string {
+  const by = new Map<string, string[]>();
+  for (const l of lines) by.set(l.section, [...(by.get(l.section) ?? []), l.line]);
+  return [`HomeCare+ LTR evidence for the WBR (FW${window.fromFw}–FW${window.toFw})`, '', ...[...by].flatMap(([sec, ls]) => [sec, ...ls.map((x) => `• ${x}`), ''])].join('\n').trim();
 }
