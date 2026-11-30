@@ -5,8 +5,8 @@ import { SCREENS } from '@/screens';
 import { surveyDivision } from '@/analytics/ltr';
 import { weekToDate } from '@/analytics/weekToDate';
 import {
-  buildInsights, ownerBrief, ownerMatches, wbrLines, wbrText, weekOutlook,
-  type Insights as InsightsData, type Lukewarm, type OwnerInsight, type Reason, type WeekOutlook,
+  apptWbrLines, appointmentSignals, buildInsights, ownerBrief, ownerMatches, wbrLines, wbrText, weekOutlook,
+  type ApptSignals, type Insights as InsightsData, type SplitSignal, type Lukewarm, type OwnerInsight, type Reason, type WeekOutlook,
 } from '@/analytics/insights';
 import { storeLabel } from '@/domain/geo';
 import { themeName } from '@/domain/taxonomy';
@@ -39,11 +39,15 @@ export function Insights() {
     const latest = data.ltr.reduce((m, s) => (s.date > m ? s.date : m), '');
     const callbacks = data.ltr.filter((s) => s.date >= addDays(latest || '2000-01-01', -13) && s.comment.trim() && ownerMatches(s.comment).includes('field'))
       .sort((a, b) => b.date.localeCompare(a.date));
-    return { ins, outlook, callbacks, wbr: wbrLines(ins, outlook, data.benchmark) };
+    // appointment file: same stores as the filtered surveys when a geography filter is on
+    const stores = data.geoFiltered ? new Set(data.ltr.map((s) => s.storeNo)) : null;
+    const appts = [...data.ds.appointments.values()].filter((a) => !stores || (a.storeNo && stores.has(a.storeNo)));
+    const sig = appointmentSignals(data.ltr, appts, data.ds.surveys);
+    return { ins, outlook, callbacks, sig, wbr: [...wbrLines(ins, outlook, data.benchmark), ...apptWbrLines(sig)] };
   }, [data, fyStart]);
 
   if (!data || !v) return <><PageHeader title={sc.title} subtitle={sc.subtitle} /><PageGate screen={sc} loading={loading} error={error} empty={false}>{null}</PageGate></>;
-  const { ins, outlook, callbacks, wbr } = v;
+  const { ins, outlook, callbacks, wbr, sig } = v;
   const lbl = (no: string) => storeLabel(no, data.ds.stores);
 
   return (
@@ -89,6 +93,8 @@ export function Insights() {
                 note="By service, to set beside Field Support’s damage rates and callbacks." />}
             </div>
           )}
+
+          {sig && sig.linked > 0 && <AppointmentSection sig={sig} benchmark={data.benchmark} lbl={lbl} />}
 
           <div className="grid grid-cols-2 gap-3">
             {ins.weekday ? <WeekdayChart w={ins.weekday} benchmark={data.benchmark} /> : <Card title="Survey day"><p className="text-sm text-muted">No day of the week scores clearly lower (needs 100+ surveys and a 2-standard-error gap).</p></Card>}
@@ -352,5 +358,70 @@ function WeekdayChart({ w, benchmark }: { w: NonNullable<InsightsData['weekday']
         {/sunday|monday/i.test(w.low.label) ? ' Surveys follow the visit, so these are likely weekend visits: worth weighing before expanding Sunday/Monday availability.' : ' Worth checking what differs about visits behind that day’s surveys.'} Red: below {benchmark}.
       </p>
     </div>
+  );
+}
+
+/** Two groups' LTR as bars against the benchmark, with the evidence strength. */
+function SplitBars({ sig, benchmark }: { sig: SplitSignal; benchmark: number }) {
+  const lo = Math.max(0, Math.min(sig.a.ltr, sig.b.ltr, benchmark) - 10);
+  const w = (v: number) => `${(100 * (v - lo)) / (100 - lo)}%`;
+  return (
+    <div className="space-y-1.5 text-xs tnum" role="img" aria-label={`${sig.a.label} ${sig.a.ltr.toFixed(1)} percent on ${sig.a.n} surveys; ${sig.b.label} ${sig.b.ltr.toFixed(1)} percent on ${sig.b.n}`}>
+      {[sig.a, sig.b].map((g, i) => (
+        <div key={g.label} className="grid grid-cols-[minmax(0,8.5rem)_1fr_3.2rem] items-center gap-2">
+          <span>{g.label} <span className="text-muted">n={g.n}</span></span>
+          <span className="relative h-3"><span className={cx('absolute inset-y-0 left-0 rounded-r', i === 0 ? 'bg-surveys-bar' : 'bg-calls')} style={{ width: w(g.ltr) }} />
+            <span className="absolute -top-0.5 h-4 w-px bg-ink" style={{ left: w(benchmark) }} title={`${benchmark}`} /></span>
+          <span className="text-right font-semibold">{g.ltr.toFixed(1)}%</span>
+        </div>
+      ))}
+      <p className="text-muted">Line: {benchmark}. {sig.strength === 'strong' ? `${sig.z.toFixed(1)} standard errors: not chance.` : `${sig.z.toFixed(1)} standard errors: an early signal; it firms up as more weeks load.`}</p>
+    </div>
+  );
+}
+
+const DAYS_FULL = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** What the appointment-level export adds: signals known before the survey arrives. */
+function AppointmentSection({ sig, benchmark, lbl }: { sig: ApptSignals; benchmark: number; lbl: (no: string) => string }) {
+  const days = sig.byDay.filter((d) => d.n >= 20);
+  return (
+    <>
+      <h2 className="pt-1 font-display text-base font-semibold">From the appointment file <span className="text-sm font-normal text-muted">· {sig.linked.toLocaleString('en-US')} surveys linked to their visit</span></h2>
+      <div className="grid grid-cols-3 gap-3">
+        <Card title="Follow-up-needed visits: the early warning" actions={<WbrChip section="Field Support" />}>
+          {sig.followUp ? <SplitBars sig={sig.followUp} benchmark={benchmark} /> : <p className="text-sm text-muted">No clear gap yet between visits closed with follow-up needed and the rest.</p>}
+          <p className="mt-2 text-sm"><strong className="tnum">{sig.callFirst.length}</strong> visit{sig.callFirst.length === 1 ? ' was' : 's were'} closed with follow-up needed in the last 7 days and {sig.callFirst.length === 1 ? 'has' : 'have'} no survey yet. Calling these first reaches members before they score.</p>
+          {sig.callFirst.length > 0 && (
+            <ul className="mt-1 max-h-40 space-y-0.5 overflow-y-auto text-xs tnum" tabIndex={0} aria-label="Follow-up-needed visits without a survey">
+              {sig.callFirst.slice(0, 40).map((a) => <li key={a.id}>{a.date ? monthDay(a.date) : '—'} · {a.storeNo ? lbl(a.storeNo) : '—'}{a.associate ? ` · ${a.associate}` : ''}{a.jobId ? ` · ${a.jobId}` : ''}</li>)}
+            </ul>
+          )}
+        </Card>
+        <Card title="Visits with few services score lower" actions={<WbrChip section="Pilots & Contact Center (exclusions)" />}>
+          {sig.services ? <SplitBars sig={sig.services} benchmark={benchmark} /> : <p className="text-sm text-muted">No clear gap yet by number of services on the visit.</p>}
+          <p className="mt-2 text-sm">Members whose home can use only one or two of the services are the lukewarm ones; the plan-scope comments say the same in their own words.</p>
+        </Card>
+        <Card title="Auto-cancelled appointments" actions={<WbrChip section="Technology & Contact Center" />}>
+          {sig.autoCancel ? (
+            <>
+              <p className="font-display text-3xl font-semibold tnum">{sig.autoCancel.auto}<span className="text-base font-normal text-muted"> of {sig.autoCancel.cancelled} cancellations</span></p>
+              <div className="mt-2 flex h-3 gap-0.5 overflow-hidden rounded" role="img" aria-label={`${sig.autoCancel.auto} auto-cancelled of ${sig.autoCancel.cancelled} cancellations`}>
+                <div className="bg-surveys-bar" style={{ width: `${(100 * sig.autoCancel.auto) / sig.autoCancel.cancelled}%` }} />
+                <div className="flex-1 bg-neutral" />
+              </div>
+              <p className="mt-2 text-sm">were cancelled by the system, and <strong>{sig.autoCancel.autoUnconfirmed}</strong> of those were never confirmed by the member. A confirmation the member can answer (2-way text) targets this directly.</p>
+            </>
+          ) : <p className="text-sm text-muted">Fewer than 10 system auto-cancellations in the file.</p>}
+        </Card>
+      </div>
+      {days.length >= 3 && (
+        <p className="text-sm">
+          <strong>By the day of the visit:</strong>{' '}
+          {days.map((d, i) => <span key={d.day} className={cx('tnum', d.ltr < benchmark && 'font-semibold text-surveys')}>{i ? ' · ' : ''}{DAYS_FULL[d.day]} {d.ltr.toFixed(1)}% (n={d.n})</span>)}.
+          <span className="text-muted"> Visits run Tuesday–Saturday; surveys answered Sunday/Monday come from Friday and Saturday visits.</span>
+        </p>
+      )}
+    </>
   );
 }

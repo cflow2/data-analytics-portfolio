@@ -49,7 +49,7 @@ export function DatasetProvider({ children }: { children: ReactNode }) {
     if (byId.size) for (const s of surveys) {
       const a = s.appointmentId ? byId.get(normalizeApptId(s.appointmentId)) : undefined;
       if (!a) continue;
-      s.associate = a.associate;
+      if (a.associate) s.associate = a.associate;
       s.jobId ||= a.jobId;
       s.customerName ||= a.customerName;
       s.customerPhone ||= a.customerPhone;
@@ -58,7 +58,7 @@ export function DatasetProvider({ children }: { children: ReactNode }) {
     // A survey without a store number takes it from its follow-up row (same survey ID).
     const fuStore = new Map(followups.filter((f) => f.surveyId && f.storeNo).map((f) => [f.surveyId!, f.storeNo]));
     for (const s of surveys) if (!s.storeNo && fuStore.has(s.id)) s.storeNo = fuStore.get(s.id)!;
-    return { surveys, appointments: byId, subscriptionWeeks, subscriptionSnapshots, associates: [...new Set(appointments.map((a) => a.associate))].sort(), followups, stores, tagList, attributeWeekly, weeks, files, taxonomy, questions, medalliaTopics };
+    return { surveys, appointments: byId, subscriptionWeeks, subscriptionSnapshots, associates: [...new Set(appointments.map((a) => a.associate).filter(Boolean))].sort(), followups, stores, tagList, attributeWeekly, weeks, files, taxonomy, questions, medalliaTopics };
   }, []);
   const data = useMemo<Dataset | undefined>(() => q.data && {
     ...q.data,

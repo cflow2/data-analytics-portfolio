@@ -356,6 +356,25 @@ export function generateDemoData(seed = 4040): DemoData {
     id: s.appointmentId!, jobId: `DEMO-J-${s.appointmentId!.slice(7)}`, associate: arng.pick(crew.get(s.storeNo) ?? ['DEMO Unassigned']),
     storeNo: s.storeNo, date: s.date, fw: s.fw, sourceFile: DEMO_SOURCE, demo: true,
   }));
+  // Visit details like the appointment export: status, field status, slot, services. Detractors are more often
+  // follow-up-needed visits with few services (made-up, but it shows how the Insights appointment cards work).
+  const vrng = new Rng(seed + 19);
+  const ltrById = new Map(surveys.map((x) => [x.appointmentId, x.ltr]));
+  const SVC = ['Air Filter', 'Dryer Vent', 'Garage Door', 'Light Bulb', 'Refrigerator Filter', 'Smoke Detector', 'Water Heater'];
+  for (const a of appointments) {
+    const det = (ltrById.get(a.id) ?? 10) <= 8;
+    a.status = 'COMPLETE'; a.confirmed = true; a.type = 'REGULAR'; a.slot = vrng.chance(0.55) ? 'AM' : 'PM';
+    a.fieldStatus = vrng.chance(det ? 0.35 : 0.08) ? 'COMPLETED_WITH_FOLLOW_UP_NEEDED' : 'CLOSED';
+    const k = det ? vrng.int(1, 4) : vrng.int(2, 7);
+    a.services = vrng.shuffle([...SVC]).slice(0, k);
+  }
+  // cancelled visits (no survey), most of them auto-cancelled because nobody confirmed
+  for (let i = 0; i < 60; i++) {
+    const st = vrng.pick(stores);
+    const auto = vrng.chance(0.4);
+    appointments.push({ id: `DEMO-X-${String(i).padStart(4, '0')}`, associate: '', storeNo: st.storeNo, date: addDays(weekStart(40, DEFAULT_FY_START), vrng.int(0, 6)), fw: 40,
+      status: 'CANCELED', confirmed: !auto && vrng.chance(0.5), reason: auto ? 'AUTO_CANCELED_BY_SYSTEM' : vrng.pick(["Can't make appointment", "Customer isn't home"]), sourceFile: DEMO_SOURCE, demo: true });
+  }
   // Fictional customers (555-01xx numbers are reserved for fiction); about 1 in 8 has no phone, as in real exports.
   const crng = new Rng(seed + 13);
   appointments.forEach((a, i) => {

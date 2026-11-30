@@ -101,6 +101,16 @@ export interface AppointmentRecord {
   /** Customer name and phone when the appointment export carries them (local only, for the SM email) */
   customerName?: string;
   customerPhone?: string;
+  /** scheduling status (COMPLETE / SCHEDULED / CANCELED), field status (CLOSED / COMPLETED_WITH_FOLLOW_UP_NEEDED …), slot, type */
+  status?: string;
+  fieldStatus?: string;
+  slot?: string;
+  type?: string;
+  confirmed?: boolean;
+  /** cancellation reason (e.g. AUTO_CANCELED_BY_SYSTEM) */
+  reason?: string;
+  /** services booked on the visit (Air Filter, Dryer Vent, …) */
+  services?: string[];
   sourceFile: string;
   demo?: boolean;
 }

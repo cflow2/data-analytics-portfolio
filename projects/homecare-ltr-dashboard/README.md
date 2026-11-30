@@ -174,6 +174,34 @@ Each card shows:
 
 The keyword rules are in `src/analytics/insights.ts` (`OWNERS`). Each rule is tested against praise that uses the same words.
 
+### From the appointment file
+
+When the appointment-level export (HCAppointments) is loaded, Insights links each survey to its visit by Appointment ID and adds:
+- **Follow-up-needed visits:** LTR for visits closed as "completed with follow-up needed" vs closed normally. It also lists the **visits from the last 7 days that have no survey yet, to call first**. That's a signal known before the member scores.
+- **Visits with few services:** 1–2 services vs 4+ on the visit.
+- **Auto-cancelled appointments:** system auto-cancellations among all cancellations, and how many were never confirmed.
+- **LTR by the day of the visit.**
+
+The two comparisons appear when both groups have 20+ surveys and the gap is 1.5+ standard errors. They're labelled an early signal below 2 standard errors.
+
+The appointment export's extra columns are read automatically:
+- Scheduling Status, IIQ Status, Slot Time, Appointment Type, Confirmed, Reason (HTML entities cleaned)
+- the seven service flags
+- Appointment Contact and Contact Phone, which feed the SM email
+
+Unassigned and cancelled visits are kept.
+
+### Files the app doesn't use
+
+These exports are recognised and refused with a plain message instead of being half-imported:
+- HomeCare+ leads, which would otherwise be mistaken for a store map
+- lead category summaries
+- capacity/utilization exports and the capacity summary
+- the scheduled-appointments-by-type total
+- raw subscription transactions
+- the Medallia Express Report
+- exports that contain only the "Applied filters" text
+
 ### Insights layout and the WBR
 
 **Charts on the screen:**

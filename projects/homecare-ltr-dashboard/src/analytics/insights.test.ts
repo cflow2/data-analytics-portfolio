@@ -146,3 +146,29 @@ describe('patterns', () => {
     expect(text).toMatch(/\nPilots & Contact Center \(exclusions\)\n• Services members expected/);
   });
 });
+
+describe('appointment signals', () => {
+  it('follow-up-needed and few-services gaps, auto-cancels and the call-first list', async () => {
+    const { appointmentSignals, apptWbrLines } = await import('./insights');
+    const surveys: SurveyRecord[] = [];
+    const appts: import('@/domain/types').AppointmentRecord[] = [];
+    for (let i = 0; i < 200; i++) {
+      const fu = i < 40, few = i % 4 === 0;
+      const ltr = fu ? (i % 3 === 0 ? 5 : 10) : few ? (i % 5 === 0 ? 7 : 10) : (i % 25 === 0 ? 8 : 10);
+      surveys.push(sv(42, ltr, '', { appointmentId: `A${i}` }));
+      appts.push({ id: `A${i}`, associate: 'X', storeNo: '0101', date: '2026-11-20', status: 'COMPLETE', fieldStatus: fu ? 'COMPLETED_WITH_FOLLOW_UP_NEEDED' : 'CLOSED', services: few ? ['Air Filter'] : ['Air Filter', 'Dryer Vent', 'Light Bulb', 'Water Heater'], sourceFile: 'x' });
+    }
+    appts.push({ id: 'N1', associate: 'Y', storeNo: '0101', date: '2026-11-26', status: 'COMPLETE', fieldStatus: 'COMPLETED_WITH_FOLLOW_UP_NEEDED', sourceFile: 'x' });
+    for (let i = 0; i < 12; i++) appts.push({ id: `C${i}`, associate: '', status: 'CANCELED', reason: 'AUTO_CANCELED_BY_SYSTEM', confirmed: false, sourceFile: 'x' });
+    const sig = appointmentSignals(surveys, appts)!;
+    expect(sig.linked).toBe(200);
+    expect(sig.followUp!.a.label).toBe('Follow-up needed');
+    expect(sig.followUp!.a.ltr).toBeLessThan(sig.followUp!.b.ltr);
+    expect(sig.services!.a.ltr).toBeLessThan(sig.services!.b.ltr);
+    expect(sig.autoCancel).toEqual({ cancelled: 12, auto: 12, autoUnconfirmed: 12 });
+    expect(sig.callFirst.map((a) => a.id)).toEqual(['N1']); // the only follow-up-needed visit with no survey, in the last 7 days
+    const lines = apptWbrLines(sig);
+    expect(lines.map((l) => l.section)).toEqual(['Field Support', 'Pilots & Contact Center (exclusions)', 'Technology & Contact Center']);
+    expect(lines[0].line).toMatch(/1 such visits in the last 7 days have no survey yet: call them first/);
+  });
+});

@@ -313,6 +313,10 @@ function buildSubscriptions(ctx: Ctx, rows: unknown[][], map: Record<string, num
   return { weeks, snapshot };
 }
 
+const SERVICE_COLS: [string, string][] = [['svc_air', 'Air Filter'], ['svc_dryer', 'Dryer Vent'], ['svc_garage', 'Garage Door'], ['svc_bulb', 'Light Bulb'], ['svc_fridge', 'Refrigerator Filter'], ['svc_smoke', 'Smoke Detector'], ['svc_wh', 'Water Heater']];
+/** “Can&amp;#39;t make appointment” → “Can't make appointment” (exports sometimes carry HTML entities). */
+export const decodeEntities = (s: string) => s.replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+
 function buildAppointments(ctx: Ctx, rows: unknown[][], map: Record<string, number>): AppointmentRecord[] {
   const out = new Map<string, AppointmentRecord>();
   const r = ctx.report;
@@ -323,8 +327,13 @@ function buildAppointments(ctx: Ctx, rows: unknown[][], map: Record<string, numb
     const id = normalizeApptId(get(row, map, 'appointmentId'));
     const associate = cellText(get(row, map, 'associate')).replace(/\s+/g, ' ').trim();
     if (!id) { drop(r, 'No Appointment ID'); continue; }
-    if (!associate) { drop(r, 'No associate'); continue; }
+    // Unassigned and cancelled visits are kept (associate blank): they matter for cancellations and confirmations.
     const rec: AppointmentRecord = { id, associate, sourceFile: ctx.fileName };
+    const txt = (k: string) => decodeEntities(cellText(get(row, map, k))).trim();
+    for (const k of ['status', 'fieldStatus', 'slot', 'type', 'reason'] as const) { const v = txt(k); if (v) rec[k] = v; }
+    if ('confirmed' in map) { const c = txt('confirmed').toLowerCase(); if (c) rec.confirmed = ['1', 'true', 'yes', 'y'].includes(c); }
+    const svc = SERVICE_COLS.filter(([k]) => k in map && ['1', 'true', 'yes', 'y', 'x'].includes(txt(k).toLowerCase())).map(([, label]) => label);
+    if (SERVICE_COLS.some(([k]) => k in map)) rec.services = svc;
     const job = cellText(get(row, map, 'jobId')).trim();
     if (job) rec.jobId = job;
     Object.assign(rec, contactFrom(row, map));
@@ -334,12 +343,17 @@ function buildAppointments(ctx: Ctx, rows: unknown[][], map: Record<string, numb
     const date = isBlank(rawDate) ? null : parseDateCell(rawDate);
     if (date) { rec.date = date; const fw = fiscalWeekInYear(date, ctx.fyStart); if (fw !== null) { rec.fw = fw; trackDate(r, date, fw); } }
     const prev = out.get(id);
-    if (prev && prev.associate !== associate) { conflicts++; continue; } // first row wins; reported below
+    if (prev && prev.associate && associate && prev.associate !== associate) { conflicts++; continue; } // first row wins; reported below
     if (!prev) r.rowsKept++;
     out.set(id, rec);
   }
-  const names = new Set([...out.values()].map((a) => a.associate));
-  (r.info ??= []).push(`${out.size.toLocaleString('en-US')} appointment(s), ${names.size} associate(s). Surveys are linked by Appointment ID.`);
+  const all = [...out.values()];
+  const names = new Set(all.map((a) => a.associate).filter(Boolean));
+  (r.info ??= []).push(`${out.size.toLocaleString('en-US')} appointment(s), ${names.size} associate(s)${all.some((a) => !a.associate) ? ` (${all.filter((a) => !a.associate).length.toLocaleString('en-US')} unassigned or cancelled)` : ''}. Surveys are linked by Appointment ID.`);
+  if (all.some((a) => a.status)) {
+    const by = (f: (a: AppointmentRecord) => boolean) => all.filter(f).length.toLocaleString('en-US');
+    r.info!.push(`Status: ${by((a) => a.status === 'COMPLETE')} complete, ${by((a) => a.status === 'SCHEDULED')} scheduled, ${by((a) => a.status === 'CANCELED' || a.status === 'CANCELLED')} cancelled (${by((a) => /auto.?cancel/i.test(a.reason ?? ''))} auto-cancelled by the system). ${by((a) => /follow.?up.?needed/i.test(a.fieldStatus ?? ''))} completed with follow-up needed.`);
+  }
   if (conflicts) r.warnings.push(`${conflicts} appointment ID(s) list more than one associate; the first one listed was kept.`);
   return [...out.values()];
 }
@@ -651,6 +665,37 @@ function buildTopics(ctx: Ctx, rows: unknown[][]): { topics: MedalliaTopic[]; ba
   return { topics: out, base };
 }
 
+// ───────────────────────── exports the app doesn't use ─────────────────────────
+/**
+ * Exports that look like data the app reads but aren't (they would otherwise half-match a spec, e.g. a leads file
+ * has Store / District / Region and would be taken for a store map). Returns a plain explanation, or null.
+ */
+export function notUsedReason(sheets: { name: string; rows: unknown[][] }[]): string | null {
+  for (const sh of sheets) {
+    const top = sh.rows.slice(0, 12).flat().map((c) => normalizeHeader(c)).filter(Boolean);
+    const has = (...h: string[]) => h.every((x) => top.includes(x));
+    const first = normalizeHeader(sh.rows.find((r) => r?.some((c) => cellText(c)))?.find((c) => cellText(c)) ?? '');
+    const nonEmpty = sh.rows.filter((r) => r?.some((c) => cellText(c)));
+    if (first.startsWith('applied filters') && !nonEmpty.slice(1).some((r) => r.some((c) => parseNumber(c) !== null)))
+      return 'This export is empty: it only contains the “Applied filters” text, no data. Re-run the export in the source report.';
+    if (has('capacitystatus') || has('capacity count'))
+      return 'Capacity summary (available vs unavailable slots): not used by the app. It is a company total with no store or week.';
+    if (has('scheduled appointments by type'))
+      return 'Scheduled appointments by type (a company total): not used. The appointment-level export (HCAppointments) has the detail the app uses.';
+    if (has('lead create date') || has('converted sales', 'sale conversion'))
+      return 'HomeCare+ leads export: not used by the app. Product leads aren’t part of LTR; nothing was imported (it would otherwise be mistaken for a store map).';
+    if (has('lead count', 'leads converted'))
+      return 'Lead category summary: not used by the app.';
+    if (has('stores at risk') || (has('weeks out') && top.includes('utilization')))
+      return 'Capacity / utilization export: not used by the app yet. The app reads LTR, comments, appointments and subscriptions.';
+    if (has('itm_des_txt') || has('sal_ord_lct_nbr'))
+      return 'Raw subscription transactions: not used. The app reads the store × week subscription export (Net MLRHC+ Subscriptions), which totals these.';
+    if (/^recent customer experience/i.test(sh.name.trim()) || top.some((x) => x.startsWith('recent customer experience')))
+      return 'Medallia Express Report (recent comments): not needed. The LTR Tracker and the Medallia Responses export carry the same surveys and comments.';
+  }
+  return null;
+}
+
 // ───────────────────────── entry point ─────────────────────────
 export function parseFile(req: ParseRequest): ParsedFile {
   const t0 = performance.now();
@@ -661,6 +706,8 @@ export function parseFile(req: ParseRequest): ParsedFile {
     const sheets: Sheet[] = book.names.map((n) => ({ name: n, rows: book.head(n, 60) }));
     base.sheets = book.names;
     let cand: Candidate | null = null;
+    const skip = req.force ? null : notUsedReason(sheets);
+    if (skip) return { ...base, error: skip, ms: performance.now() - t0 };
     if (req.force) {
       const sheet = sheets.find((s) => s.name === req.force!.sheet) ?? sheets[0];
       const { map, missing } = matchFields(sheet.rows[req.force.headerIndex] ?? [], SPEC_BY_KIND[req.force.kind], req.force.mapping);

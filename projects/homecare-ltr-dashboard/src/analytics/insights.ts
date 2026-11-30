@@ -6,7 +6,8 @@
  * Signals come from the (redacted) survey comment with keyword rules, never from the score alone. Rules are deliberately
  * narrow: a mention means the member described the problem, not just used a word. Edit OWNERS to tune them.
  */
-import type { SurveyRecord, ThemeTag } from '@/domain/types';
+import type { AppointmentRecord, SurveyRecord, ThemeTag } from '@/domain/types';
+import { normalizeApptId } from '@/ingest/normalize';
 import { addDays, weekday, type ISODate } from '@/lib/dates';
 import { weekStart } from '@/lib/fiscal';
 
@@ -419,4 +420,67 @@ export function wbrText(lines: { section: string; line: string }[], window: Insi
   const by = new Map<string, string[]>();
   for (const l of lines) by.set(l.section, [...(by.get(l.section) ?? []), l.line]);
   return [`HomeCare+ LTR evidence for the WBR (FW${window.fromFw}–FW${window.toFw})`, '', ...[...by].flatMap(([sec, ls]) => [sec, ...ls.map((x) => `• ${x}`), ''])].join('\n').trim();
+}
+
+// ───────────────────────────── appointment signals ─────────────────────────────
+export interface Split { label: string; n: number; ltr: number }
+export interface SplitSignal { a: Split; b: Split; z: number; strength: 'strong' | 'early' }
+export interface ApptSignals {
+  /** surveys linked to an appointment in the file */
+  linked: number;
+  /** visits closed as “completed with follow-up needed” vs closed normally */
+  followUp: SplitSignal | null;
+  /** visits with 1–2 services vs 4 or more */
+  services: SplitSignal | null;
+  /** LTR by the day of the visit */
+  byDay: { day: number; n: number; ltr: number }[];
+  autoCancel: { cancelled: number; auto: number; autoUnconfirmed: number } | null;
+  /** completed-with-follow-up-needed visits in the last 7 days of the file with no survey yet: call them first */
+  callFirst: AppointmentRecord[];
+}
+
+const split = (label: string, xs: SurveyRecord[]): Split => ({ label, n: xs.length, ltr: pct(xs.filter((s) => s.ltr! >= 9).length, xs.length) });
+/** a = the group expected to score lower. Shown when both groups have 20+ surveys and the gap is 1.5+ standard errors. */
+function splitSignal(a: Split, b: Split): SplitSignal | null {
+  if (a.n < 20 || b.n < 20) return null;
+  const z = zDiff(a.ltr / 100, a.n, b.ltr / 100, b.n);
+  return z >= 1.5 ? { a, b, z, strength: z >= 2 ? 'strong' : 'early' } : null;
+}
+const followUpNeeded = (a: AppointmentRecord) => /follow.?up.?needed/i.test(a.fieldStatus ?? '');
+
+/** `surveys` = LTR surveys (geo-filtered); `appts` = the appointment file, restricted to the same stores when filtered. */
+/** `everySurvey` (any source, including Medallia-only responses) decides whether a visit already has a survey. */
+export function appointmentSignals(surveys: SurveyRecord[], appts: AppointmentRecord[], everySurvey: SurveyRecord[] = surveys): ApptSignals | null {
+  if (!appts.length) return null;
+  const byId = new Map(appts.map((a) => [a.id, a]));
+  const linked = surveys.filter((s) => s.ltr !== null && s.appointmentId && byId.has(normalizeApptId(s.appointmentId)))
+    .map((s) => ({ s, a: byId.get(normalizeApptId(s.appointmentId))! }));
+  const withField = linked.filter((x) => x.a.fieldStatus);
+  const followUp = withField.length ? splitSignal(split('Follow-up needed', withField.filter((x) => followUpNeeded(x.a)).map((x) => x.s)), split('Closed normally', withField.filter((x) => !followUpNeeded(x.a)).map((x) => x.s))) : null;
+  const withSvc = linked.filter((x) => x.a.services);
+  const services = withSvc.length ? splitSignal(split('1–2 services', withSvc.filter((x) => x.a.services!.length > 0 && x.a.services!.length <= 2).map((x) => x.s)), split('4+ services', withSvc.filter((x) => x.a.services!.length >= 4).map((x) => x.s))) : null;
+  const byDay = [0, 1, 2, 3, 4, 5, 6].map((d) => { const xs = linked.filter((x) => x.a.date && weekday(x.a.date) === d).map((x) => x.s); return { day: d, n: xs.length, ltr: pct(xs.filter((s) => s.ltr! >= 9).length, xs.length) }; });
+  const cancelled = appts.filter((a) => /cancel/i.test(a.status ?? ''));
+  const auto = cancelled.filter((a) => /auto.?cancel/i.test(a.reason ?? ''));
+  const latest = appts.filter((a) => a.date && /complete/i.test(a.status ?? '')).reduce((m, a) => (a.date! > m ? a.date! : m), '');
+  const surveyed = new Set(everySurvey.map((s) => (s.appointmentId ? normalizeApptId(s.appointmentId) : '')).filter(Boolean));
+  const callFirst = latest ? appts.filter((a) => followUpNeeded(a) && a.date && a.date >= addDays(latest, -6) && a.date <= latest && !surveyed.has(a.id))
+    .sort((x, y) => (y.date ?? '').localeCompare(x.date ?? '')) : [];
+  return {
+    linked: linked.length, followUp, services, byDay,
+    autoCancel: auto.length >= 10 ? { cancelled: cancelled.length, auto: auto.length, autoUnconfirmed: auto.filter((a) => a.confirmed === false).length } : null,
+    callFirst,
+  };
+}
+
+export function apptWbrLines(sig: ApptSignals | null): { section: string; line: string }[] {
+  if (!sig) return [];
+  const out: { section: string; line: string }[] = [];
+  const f = sig.followUp;
+  if (f) out.push({ section: 'Field Support', line: `Visits closed as “completed with follow-up needed” score ${f.a.ltr.toFixed(1)}% vs ${f.b.ltr.toFixed(1)}% (${f.a.n} vs ${f.b.n} surveys, ${f.z.toFixed(1)} SE)${f.strength === 'early' ? ', early signal' : ''}. ${sig.callFirst.length} such visits in the last 7 days have no survey yet: call them first.` });
+  const v = sig.services;
+  if (v) out.push({ section: 'Pilots & Contact Center (exclusions)', line: `Visits with 1–2 services score ${v.a.ltr.toFixed(1)}% vs ${v.b.ltr.toFixed(1)}% with 4+ (${v.a.n} vs ${v.b.n} surveys)${v.strength === 'early' ? ', early signal' : ''}: members who can use few services are the lukewarm ones.` });
+  const c = sig.autoCancel;
+  if (c) out.push({ section: 'Technology & Contact Center', line: `${c.auto} of ${c.cancelled} cancelled appointments were auto-cancelled by the system; ${c.autoUnconfirmed} of those were never confirmed. A confirmation the member can answer (2-way text) targets this directly.` });
+  return out;
 }

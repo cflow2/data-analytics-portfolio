@@ -108,3 +108,42 @@ describe('subscription export', () => {
     expect(await db.subscriptionSnapshots.count()).toBe(1);
   }, 60_000);
 });
+
+describe('appointment-level export and files the app does not use', () => {
+  it('reads status, field status, slot, confirmed, reason (HTML entities decoded), services and the contact', async () => {
+    const { parseFile: pf } = await import('./parse');
+    const p = pf(req('HCAppointments.xlsx', book([
+      ['Appointment Date', 'Fiscal Week', 'Store', 'Appointment ID', 'Appointment Type', 'Slot Time', 'Confirmed', 'Scheduling Status', 'Reason', 'Job ID', 'IIQ Status', 'Assigned Associate', 'Associate Name', 'Appointment Contact', 'Contact Phone', 'Air Filter', 'Dryer Vent', 'Water Heater'],
+      ['2026-11-21', 'FW43', 101, '1001', 'REGULAR', 'AM', 1, 'COMPLETE', '', 'SA1', 'COMPLETED_WITH_FOLLOW_UP_NEEDED', 1, 'Pat Example', 'DEMO Avery Sample', '5555550101', 1, 0, 1],
+      ['2026-11-22', 'FW43', 101, '1002', 'REGULAR', 'PM', 0, 'CANCELED', 'Can&amp;#39;t make appointment', '', '', 0, '', '', '', 0, 1, 0],
+      ['Applied filters: slot_time is AM or PM'],
+    ])));
+    expect(p.candidate?.kind).toBe('appointments');
+    const [a, b] = p.build!.appointments!;
+    expect(a).toMatchObject({ associate: 'Pat Example', customerName: 'DEMO Avery Sample', customerPhone: '555-555-0101', status: 'COMPLETE', fieldStatus: 'COMPLETED_WITH_FOLLOW_UP_NEEDED', slot: 'AM', confirmed: true, services: ['Air Filter', 'Water Heater'] });
+    expect(b).toMatchObject({ associate: '', status: 'CANCELED', confirmed: false, reason: 'Can\'t make appointment', services: ['Dryer Vent'] });
+    expect(p.build!.report.info!.join(' ')).toMatch(/1 complete, 0 scheduled, 1 cancelled \(0 auto-cancelled by the system\)\. 1 completed with follow-up needed/);
+  });
+
+  it('names exports it does not use instead of half-importing them', async () => {
+    const { parseFile: pf } = await import('./parse');
+    const msg = (name: string, aoa: unknown[][]) => pf(req(name, book(aoa))).error ?? '';
+    expect(msg('HC_Leads.xlsx', [['Appointment Date', 'Lead Create Date', 'Region', 'District', 'Store', 'Store Name', 'Category', 'Sale Conversion', 'Converted Sales'], ['2026-11-21', '2026-11-21', 4, 842, 2312, 'X', 'HVAC', 0, 0]])).toMatch(/leads export: not used/);
+    expect(msg('HC_Lead_Category.xlsx', [['Category', 'Sub Category', 'Lead Count', 'Leads Converted', 'Conversion Rate %'], ['HVAC', 'Repair', 10, 2, 0.2]])).toMatch(/Lead category summary/);
+    expect(msg('cap.xlsx', [['Stores At Risk', 'Utilization', 'Rank'], [489, 1, 1]])).toMatch(/Capacity/);
+    expect(msg('data - 2026-11-30T130827.958.xlsx', [['Weeks Out', 2, 4], ['Store', 'Utilization', 'Utilization'], [3617, 0.05, 0.03]])).toMatch(/Capacity/);
+    expect(msg('data - x.xlsx', [['Applied filters:\nFiscal_Year is not 2025', ''], ['', ''], ['CapacityStatus', 'Capacity Count'], ['Available', 179]])).toMatch(/Capacity summary/);
+    expect(msg('data - y.xlsx', [['Applied filters:\nFiscal_Year is not 2025', ''], ['', ''], ['Appointment Type', 'Scheduled Appointments by Type'], ['Regular', 100]])).toMatch(/Scheduled appointments by type/);
+    expect(msg('data - z.xlsx', [['Applied filters:\nFiscal_Year'], [''], ['is_confirmed']])).toMatch(/empty/);
+    expect(msg('Raw.xlsx', [['Fiscal Week', 'Store', 'Channel', 'ITM_DES_TXT', 'Subscription Revenue', 'Subscriptions'], ['FW44', 757, 'Online', 'HomeCare+ Subscription', 99, 1]])).toMatch(/Raw subscription transactions/);
+    expect(msg('ExpressReport - 1.xlsx', [['Title', 'Recent Customer Experience Comments'], ['Response date (Pacific Time)', 'Store', 'Comment', 'Score']])).toMatch(/Express Report/);
+  });
+
+  it('Medallia Responses export with “Response date (Pacific Time)” is recognised', async () => {
+    const { parseFile: pf } = await import('./parse');
+    const p = pf(req('lowes_Responses_Export_11_30_2026_1.xlsx', book([['Survey Export'], [], ['Surveyid for internal use (e.g. RI link)', 'Survey Program', "Lowe's Division", "Lowe's Region", 'Store', 'Response date (Pacific Time)', 'Project number', 'Appointment ID', 'Likelihood to Recommend'],
+      ['1', 'MyLowe’s Rewards HomeCare+', 'SOUTH', 'Region 03', "1807 - LOWE'S OF X, GA", '2026-11-30 09:14:50', 'SA1', '9001', 9]])));
+    expect(p.candidate).toMatchObject({ kind: 'medallia-responses', missing: [] });
+    expect(p.build!.surveys![0]).toMatchObject({ date: '2026-11-30', ltr: 9, jobId: 'SA1', storeNo: '1807' });
+  });
+});
