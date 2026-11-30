@@ -147,3 +147,13 @@ describe('appointment-level export and files the app does not use', () => {
     expect(p.build!.surveys![0]).toMatchObject({ date: '2026-11-30', ltr: 9, jobId: 'SA1', storeNo: '1807' });
   });
 });
+
+describe('a Tracker saved as CSV', () => {
+  it('is read as follow-ups and says the .xlsx is needed for LTR', async () => {
+    const { parseFile: pf } = await import('./parse');
+    const csv = 'LL,Score,Comment,Store,SM,Insights,Region,FW,FQ,FP\n11/22/26,7,no comment,2440,DEMO SM Avery,emailed SM,5,43,4,10\n';
+    const p = pf(req('LTR Tracker1130.xlsx.csv', new TextEncoder().encode(csv).buffer as ArrayBuffer));
+    expect(p.candidate?.kind).toBe('followup');
+    expect(p.build!.report.warnings.join(' ')).toMatch(/named like the LTR Tracker.*Upload the original LTR_Tracker \.xlsx/);
+  });
+});

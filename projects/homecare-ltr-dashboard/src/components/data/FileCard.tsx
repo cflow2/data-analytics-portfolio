@@ -73,6 +73,7 @@ export function FileCard({ file }: { file: StagedFile }) {
             </div>
           )}
           {file.error && <p role="alert" className="mt-1 text-xs text-surveys">{file.error}</p>}
+          {r?.warnings.filter((w) => /named like the LTR Tracker/.test(w)).map((w) => <p key={w} role="alert" className="mt-1 text-xs font-medium text-surveys">{w}</p>)}
           {file.previouslyImported && file.status === 'ready' && (
             <p className="mt-1 text-xs text-muted">This exact file was imported on {new Date(file.previouslyImported).toLocaleDateString()}. Importing again updates records; it won’t duplicate them.</p>
           )}

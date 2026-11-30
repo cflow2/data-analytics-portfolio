@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent } from 'react';
+import { TrackerMissingNote } from '@/components/data/TrackerMissing';
 import { db } from '@/db/db';
 import { dataCounts } from '@/db/queries';
 import { exportBackup, importBackup, clearAllData } from '@/db/backup';
@@ -139,6 +140,7 @@ export function DataManager() {
 
       <div className="mt-3 grid grid-cols-3 gap-3">
         <Card title="What’s loaded" className="col-span-2">
+          <TrackerMissingNote className="mb-3 rounded-lg border border-watch-ink/40 bg-watch px-3 py-2 text-sm text-watch-ink" />
           {counts.loading ? <Skeleton className="h-16" /> : counts.data && (
             <dl className="grid grid-cols-6 gap-3 text-sm">
               {([['Surveys', counts.data.surveys], ['Follow-ups', counts.data.followups], ['Stores', counts.data.stores], ['Unmapped stores', counts.data.unmapped], ['Files', counts.data.files]] as const).map(([k, v]) => (

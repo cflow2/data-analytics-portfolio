@@ -787,7 +787,11 @@ export function parseFile(req: ParseRequest): ParsedFile {
       }
       case 'medallia-responses': result.surveys = buildSurveys(ctx, body, cand.map, 'medallia'); break;
       case 'commentary': result.surveys = buildSurveys(ctx, body, cand.map, 'commentary'); break;
-      case 'followup': result.followups = buildFollowups(ctx, body, cand.map); break;
+      case 'followup':
+        result.followups = buildFollowups(ctx, body, cand.map);
+        if (/ltr[\s_-]*tracker/i.test(req.name) && /\.csv$/i.test(req.name))
+          report.warnings.push('This file is named like the LTR Tracker but only has the Detractors tab: saving the Tracker as .csv keeps one sheet. It was read as follow-ups. Upload the original LTR_Tracker .xlsx for LTR.');
+        break;
       case 'store-map': result.stores = buildStores(ctx, body, cand.map); break;
       case 'appointments': result.appointments = buildAppointments(ctx, body, cand.map); break;
       case 'subscriptions': { const s = buildSubscriptions(ctx, body, cand.map, req.today ?? todayISO()); result.subscriptionWeeks = s.weeks; result.subscriptionSnapshot = s.snapshot; break; }
