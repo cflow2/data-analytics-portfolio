@@ -129,6 +129,19 @@ The **Insights** screen goes past the weekly numbers. It looks for what LTR is t
 - The 9–10 rate and its week-to-week swing come from the last 8 weeks (beta-binomial).
 - It was backtested on past weeks before it went in.
 
+**LTR points:**
+- Every team card shows the LTR points its issue cost: its 0–8 surveys as a share of all surveys, which is what LTR would gain if those members had scored 9–10.
+- A line above the cards gives the combined points for all team-owned causes, counting each survey once.
+
+**The biggest lever: lukewarm 7s and 8s.**
+- What the card shows:
+  - how many detractors scored 7–8, and their share of all detractors
+  - the points they cost
+  - how many said nothing or praised the visit (a nudge, not a repair)
+  - what turning two 7–8s a week into 9s is worth at the recent weekly survey count
+  - their most common complaint themes
+- The wording adapts to the data: "said nothing or praised" appears only when 30%+ of them did.
+
 **Friction hidden in 9s and 10s:** members who scored 9–10 but still described a problem a team owns. The associate saved the score, but the problem is still there and shows up before it costs LTR.
 
 **Where detractors come from:** whether a store's recent detractors predict its next ones (repeat stores) or not (program-wide causes).
@@ -274,7 +287,7 @@ Each comparison says whether the gap is bigger than 2 standard errors ("bigger t
       - pace vs last week, and what's needed per remaining day
       - in-store leaders for yesterday and for the week
     - **Things to watch today:**
-      - LTR headroom at 93 and the theme to watch
+      - LTR detractor budget: how many more 0–8s the projected week can absorb at 93 vs how many a normal rest of the week brings (same projection as the Insights outlook), and the theme to watch
       - subscription pace and momentum
       - today's appointments from the appointment file, or a note that none is loaded
       - operational items: damage, overdue 48-hour follow-ups, no-shows

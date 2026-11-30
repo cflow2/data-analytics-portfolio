@@ -34,6 +34,8 @@ describe('owner signals in comments', () => {
     expect(churn).toMatchObject({ mentions: 6, detractors: 6, promoters: 0, ltr: 0 });
     expect(churn.evidence).toContain('ltr-gap');
     expect(churn.shareOfDetractors).toBeCloseTo((100 * 6) / 7);
+    expect(churn.points).toBeCloseTo((100 * 6) / ins.base.n);
+    expect(ins.teamPoints).toEqual({ detractors: 6, points: (100 * 6) / ins.base.n });
     const brief = ownerBrief(churn, ins.base, ins.window, (no) => `store ${no}`);
     expect(brief).toMatch(/^HomeCare\+ LTR: what members are telling P&L \/ Retention \(FW1–FW12\)/);
     expect(brief).toMatch(/6 members described/);
@@ -95,5 +97,30 @@ describe('patterns', () => {
     expect(o.projectedN).toBe(140);
     expect(o.chance).toBeGreaterThan(0.9);
     expect(weekOutlook(s, 38, addDays(weekStart(38), 6), 93)).toBeNull(); // complete week
+  });
+
+  it('lukewarm 7–8s: count, points, silent or praising, and two-a-week', () => {
+    const s: SurveyRecord[] = [];
+    const tags = new Map();
+    for (let fw = 1; fw <= 10; fw++) for (let i = 0; i < 50; i++) {
+      const x = sv(fw, i < 2 ? 8 : i < 3 ? 7 : i < 4 ? 3 : 10, i === 0 ? 'Nice visit' : i === 1 ? 'Took two tries to book' : '');
+      s.push(x);
+      if (i === 0) tags.set(x.id, { recordId: x.id, primary: 'associate', secondary: [], sentiment: 'Positive' });
+      if (i === 1) tags.set(x.id, { recordId: x.id, primary: 'appointment', secondary: [], sentiment: 'Negative' });
+    }
+    const l = buildInsights(s, 10, () => 'NORTH', tags).lukewarm!;
+    expect(l).toMatchObject({ n: 30, noComment: 10, praise: 10, perWeek: 3, weeklyN: 50 });
+    expect(l.shareOfDetractors).toBeCloseTo(75);
+    expect(l.points).toBeCloseTo(6);
+    expect(l.twoAWeek).toBeCloseTo(4);
+    expect(l.reasons).toEqual([{ theme: 'appointment', count: 10 }]);
+  });
+
+  it('week outlook budget: what the projected week can hold at 93 vs a normal finish', () => {
+    const s: SurveyRecord[] = [];
+    for (let fw = 30; fw <= 38; fw++) for (let d = 0; d < 7; d++) for (let i = 0; i < 20; i++) s.push(sv(fw, i < 19 ? 10 : 6, '', { date: addDays(weekStart(fw), d) }));
+    for (let d = 0; d < 3; d++) for (let i = 0; i < 20; i++) s.push(sv(39, i < 18 ? 10 : 6, '', { date: addDays(weekStart(39), d) }));
+    const o = weekOutlook(s, 39, addDays(weekStart(39), 2), 93)!;
+    expect(o.budget).toEqual({ allowed: 9, left: 3, expected: 4 }); // 140 × 7% = 9; 6 so far; 80 left × 5%
   });
 });

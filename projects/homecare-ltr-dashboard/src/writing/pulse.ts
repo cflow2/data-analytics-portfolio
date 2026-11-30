@@ -14,6 +14,7 @@ import { ltrSurveys } from '@/analytics/ltr';
 import { detractorRows } from '@/analytics/detractors';
 import { subsPulse, type SubsPulse, type SubsGeo } from '@/analytics/subscriptions';
 import { extractNumbers } from './verify';
+import { weekOutlook, type WeekOutlook } from '@/analytics/insights';
 
 /** Two minutes at 150 words a minute. */
 export const PULSE_MAX_WORDS = 300;
@@ -58,6 +59,8 @@ export interface PulseFacts {
     typicalN: number | null; typicalAllowed: number | null; left: number | null;
   };
   fytd: LtrSummary;
+  /** the week in progress: projected survey count and how many more 0–8 it can absorb at the benchmark vs a normal finish */
+  outlook: WeekOutlook | null;
   /** the four completed weeks before this one, oldest first */
   last4: { fw: number; s: LtrSummary }[];
   trend: 'upward' | 'downward' | 'stable' | null;
@@ -234,7 +237,7 @@ export function pulseFacts(ds: Dataset, date: ISODate, benchmark = 93, fyStart?:
       return { s, store: storeLabel(s.storeNo, ds.stores), cause: c ? `${tname(c)}${t?.subTag ? ` (${t.subTag})` : ''}` : null, summary: detractorSummary(s.comment) };
     }),
     storeNames: new Map([...ds.stores.values()].map((st) => [st.storeNo, storeCity(st.storeNo, ds.stores)] as const).filter(([, v]) => !!v)),
-    damage, wtd, fytd, last4, trend: trendOf(last4), promoterHighlights, associateStars, associatesLoaded: (ds.appointments?.size ?? 0) > 0,
+    damage, wtd, fytd, outlook: weekOutlook(ltr.filter((s) => s.date <= p.to), fw, p.to, benchmark, fyStart), last4, trend: trendOf(last4), promoterHighlights, associateStars, associatesLoaded: (ds.appointments?.size ?? 0) > 0,
     periodCauses, periodUntagged: dets.length - periodCauses.reduce((a, t) => a + t.count, 0), wtdCauses, emerging, missed, overdue, appointmentsToday,
     regionsBelow, benchmark, watch, subs, hasData: surveys.length > 0 || !!subs,
   };
@@ -368,13 +371,20 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
     }
   }
 
+  // Detractor budget for the rest of the week: what the projected week can absorb at the benchmark vs what a normal finish brings.
+  const ob = f.outlook && f.outlook.fw === W.fw ? f.outlook.budget : null;
+  const budgetText = (when: string) => !ob ? null
+    : ob.left < 0 ? `FW${W.fw} is already **${plural(-ob.left, 'detractor')}** past what the week can hold at ${f.benchmark}; ${when} we need a run of 9s and 10s.`
+      : `FW${W.fw} can absorb about **${plural(ob.left, 'more detractor')}** and still finish at ${f.benchmark}; a normal ${when === 'today' ? 'Friday' : 'rest of the week'} brings about **${n(ob.expected)}**${ob.expected > ob.left ? ', so we need a better-than-usual finish' : ', so we’re on track if it runs normally'}.`;
   // Friday: the week so far (Saturday through Thursday) and what today needs.
   if (f.isFriday) {
     const r = sec(`Week recap, FW${W.fw}`);
     if (W.s.pct === null) add(r, 1, `FW${W.fw} has no surveys loaded yet.`);
     else {
       add(r, 1, `Saturday through ${DAY_LONG[weekday(f.to)]}, FW${W.fw} is at **${pct(W.s)}** on ${plural(W.s.n, 'survey')}, ${W.samePoint.pct === null ? 'with nothing to compare from last week' : `**${move(W.s.pct, W.samePoint.pct)}** from the same days of FW${W.fw - 1}`}, and **${vsBench(W.s.pct)}**.`);
-      if (W.left !== null) add(r, 1, W.left >= 0
+      const fridayBudget = budgetText('today');
+      if (fridayBudget) add(r, 1, fridayBudget);
+      else if (W.left !== null) add(r, 1, W.left >= 0
         ? `We have **${plural(W.s.detractors, 'detractor')}**; at a typical week’s volume today can take **${n(W.left)} more** and still finish at ${f.benchmark}.`
         : `We have **${plural(W.s.detractors, 'detractor')}**, **${n(-W.left)} more** than a typical week can take and still finish at ${f.benchmark}.`);
       if (f.wtdCauses.length) add(r, 2, `This week’s detractors were mostly about ${f.wtdCauses.slice(0, 2).map((c) => `**${c.name.toLowerCase()}** (${n(c.count)})`).join(' and ')}.`);
@@ -392,6 +402,7 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
   // Things to watch today
   const w = sec('Things to watch today');
   const ltrWatch = W.s.pct === null ? null
+    : !f.isFriday && budgetText('from here') ? `${budgetText('from here')}${recurring && recurring.count >= 2 ? ` Watch ${recurring.name.toLowerCase()}.` : ''}`
     : f.isFriday ? (recurring && recurring.count >= 2 ? `the week closes today; **${recurring.name.toLowerCase()}** drove ${n(recurring.count)} of its ${n(W.s.detractors)} detractors, so that’s the one to watch.` : `the week closes today ${vsBench(W.s.pct)}; a strong Friday protects the finish.`)
     : W.left !== null && W.left < 0 ? `FW${W.fw} is ${n(-W.left)} detractor${W.left === -1 ? '' : 's'} past what a typical week can take at ${f.benchmark}; ${W.s.pct >= f.benchmark ? 'every new 0–8 puts the benchmark at risk' : 'we’ll need a run of 9s and 10s to recover'}.`
       : W.left !== null ? `FW${W.fw} is ${W.s.pct >= f.benchmark ? 'above' : 'below'} ${f.benchmark} so far; at a typical week’s volume it can take about **${plural(W.left, 'more detractor')}** and still finish at ${f.benchmark}${recurring && recurring.count >= 2 ? `. Watch ${recurring.name.toLowerCase()}` : ''}.`

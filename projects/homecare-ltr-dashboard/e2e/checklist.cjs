@@ -138,9 +138,9 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   // 4d. Insights for other teams (evidence-gated) and the week outlook
   await page.goto(url + '#/insights'); await page.waitForTimeout(800);
   const insText = await main();
-  check('Insights: week outlook, friction hidden in 9–10s, program-wide vs store, and team cards with a copyable brief',
+  check('Insights: week outlook, friction hidden in 9–10s, program-wide vs store, 7–8 lever, LTR points per team, copyable briefs',
     /Will FW\d+ finish at 93\?/.test(insText) && /% chance/.test(insText) && /Friction hidden in 9s and 10s/i.test(insText) && /Where detractors come from/i.test(insText)
-      && /For other teams/i.test(insText) && (await page.locator('button:has-text("Copy brief")').count()) > 0, (insText.match(/Will FW\d+ finish[^\n]*\n[^\n]*\n[^\n]*/) ?? [''])[0].replace(/\n/g, ' '));
+      && /For other teams/i.test(insText) && (await page.locator('button:has-text("Copy brief")').count()) > 0 && /lukewarm 7s and 8s/i.test(insText) && /LTR points at stake/i.test(insText) && /cost about [\d.]+ LTR points/.test(insText), (insText.match(/Will FW\d+ finish[^\n]*\n[^\n]*\n[^\n]*/) ?? [''])[0].replace(/\n/g, ' '));
 
   // 5. Daily Pulse is built from surveys
   await page.goto(url + '#/pulse'); await page.waitForTimeout(600);

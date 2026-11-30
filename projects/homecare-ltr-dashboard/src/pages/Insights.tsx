@@ -5,6 +5,7 @@ import { surveyDivision } from '@/analytics/ltr';
 import { weekToDate } from '@/analytics/weekToDate';
 import { buildInsights, ownerBrief, ownerMatches, weekOutlook, type OwnerInsight } from '@/analytics/insights';
 import { storeLabel } from '@/domain/geo';
+import { themeName } from '@/domain/taxonomy';
 import { addDays, monthDay } from '@/lib/dates';
 import { copyText } from '@/data/export';
 import { useSettings } from '@/state/settings';
@@ -23,7 +24,7 @@ export function Insights() {
 
   const v = useMemo(() => {
     if (!data) return null;
-    const ins = buildInsights(data.ltr, data.week.fw, (s) => surveyDivision(s));
+    const ins = buildInsights(data.ltr, data.week.fw, (s) => surveyDivision(s), data.ds.tags);
     const wtd = weekToDate(data.ltr, data.benchmark, fyStart);
     const outlook = wtd && wtd.inProgress ? weekOutlook(data.ltr, wtd.fw, wtd.through, data.benchmark, fyStart) : null;
     // members who may still have something broken: Field Support mentions in the last 14 days, any score
@@ -66,7 +67,15 @@ export function Insights() {
             </Card>
           </div>
 
+          {ins.lukewarm && <LukewarmCard l={ins.lukewarm} base={ins.base.ltr} benchmark={data.benchmark} />}
+
           <h2 className="pt-1 font-display text-base font-semibold">For other teams</h2>
+          {ins.owners.length > 0 && (
+            <p className="text-sm">
+              Together, the causes below cost about <strong>{ins.teamPoints.points.toFixed(1)} LTR points</strong> ({ins.teamPoints.detractors} detractors).
+              Each card shows its own points: what LTR would gain if those members had scored 9–10.
+            </p>
+          )}
           {ins.owners.length === 0 ? <p className="text-sm text-muted">No team-level signal is strong enough yet.</p> : (
             <div className="grid grid-cols-2 gap-3">
               {ins.owners.map((o) => <OwnerCard key={o.def.id} o={o} base={ins.base.ltr} copyBrief={presentation ? null : () => copyText(ownerBrief(o, ins.base, ins.window, lbl))} lbl={lbl} />)}
@@ -134,7 +143,7 @@ function OwnerCard({ o, base, copyBrief, lbl }: { o: OwnerInsight; base: number;
       <div className="mt-2 grid grid-cols-3 gap-2 text-sm tnum">
         <div><div className="text-xs text-muted">Members</div><div className="font-display text-xl font-semibold">{o.mentions}</div><div className="text-xs text-muted">{o.detractors} scored 0–8 · {o.promoters} scored 9–10</div></div>
         <div><div className="text-xs text-muted">Their LTR</div><div className={cx('font-display text-xl font-semibold', o.ltr < base && 'text-surveys')}>{o.ltr.toFixed(0)}%</div><div className="text-xs text-muted">all members {base.toFixed(1)}%</div></div>
-        <div><div className="text-xs text-muted">Share of detractors</div><div className="font-display text-xl font-semibold">{o.shareOfDetractors.toFixed(0)}%</div><div className="text-xs text-muted">of every 0–8</div></div>
+        <div><div className="text-xs text-muted">LTR points at stake</div><div className="font-display text-xl font-semibold">+{o.points.toFixed(1)}</div><div className="text-xs text-muted">{o.shareOfDetractors.toFixed(0)}% of every 0–8</div></div>
       </div>
       <ul className="mt-2 flex flex-wrap gap-1 text-[11px]">
         {o.evidence.includes('rising') && <li className="rounded-full bg-surveys-soft px-2 py-0.5 font-medium text-surveys">Rising: {o.recent.toFixed(1)} per 100 comments, last 4 weeks vs {o.before.toFixed(1)}</li>}
@@ -150,6 +159,26 @@ function OwnerCard({ o, base, copyBrief, lbl }: { o: OwnerInsight; base: number;
           </li>
         ))}
       </ul>
+    </Card>
+  );
+}
+
+/** The 7–8s: most of the detractor count, often happy members who stopped short of a 9. */
+function LukewarmCard({ l, base, benchmark }: { l: NonNullable<ReturnType<typeof buildInsights>['lukewarm']>; base: number; benchmark: number }) {
+  return (
+    <Card title="The biggest lever: lukewarm 7s and 8s">
+      <div className="grid grid-cols-4 gap-3 text-sm tnum max-sm:grid-cols-2">
+        <div><div className="text-xs text-muted">Scored 7–8</div><div className="font-display text-2xl font-semibold">{l.n}</div><div className="text-xs text-muted">{l.shareOfDetractors.toFixed(0)}% of all detractors</div></div>
+        <div><div className="text-xs text-muted">LTR points at stake</div><div className="font-display text-2xl font-semibold">+{l.points.toFixed(1)}</div><div className="text-xs text-muted">LTR {base.toFixed(1)}% → {(base + l.points).toFixed(1)}% if they were 9s</div></div>
+        <div><div className="text-xs text-muted">Said nothing / praised</div><div className="font-display text-2xl font-semibold">{l.noComment} / {l.praise}</div><div className="text-xs text-muted">no complaint to fix: a nudge, not a repair</div></div>
+        <div><div className="text-xs text-muted">Two a week</div><div className="font-display text-2xl font-semibold">+{l.twoAWeek.toFixed(1)}</div><div className="text-xs text-muted">points if 2 of the ~{l.perWeek.toFixed(0)} a week became 9s (of ~{l.weeklyN.toFixed(0)} surveys)</div></div>
+      </div>
+      <p className="mt-2 text-sm">
+        {l.shareOfDetractors >= 50 ? <>The gap to {benchmark} is mostly lukewarm members, not angry ones.</> : <>Lukewarm members are {l.shareOfDetractors.toFixed(0)}% of the gap to {benchmark}.</>}
+        {(l.noComment + l.praise) / l.n >= 0.3 && <> {Math.round((100 * (l.noComment + l.praise)) / l.n)}% of them said nothing or praised the visit, then stopped short of a 9.</>}
+        {l.reasons.length > 0 && <> When they did complain, it was mostly {l.reasons.map((r) => `${themeName(r.theme).toLowerCase()} (${r.count})`).join(', ')}.</>}
+        {' '}Close-of-visit habits move this group: a recap of what was done, what’s next and when, and how to reach the store.
+      </p>
     </Card>
   );
 }

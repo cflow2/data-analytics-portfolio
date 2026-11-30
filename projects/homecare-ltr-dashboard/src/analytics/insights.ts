@@ -6,7 +6,7 @@
  * Signals come from the (redacted) survey comment with keyword rules, never from the score alone. Rules are deliberately
  * narrow: a mention means the member described the problem, not just used a word. Edit OWNERS to tune them.
  */
-import type { SurveyRecord } from '@/domain/types';
+import type { SurveyRecord, ThemeTag } from '@/domain/types';
 import { addDays, weekday, type ISODate } from '@/lib/dates';
 import { weekStart } from '@/lib/fiscal';
 
@@ -71,6 +71,8 @@ export interface OwnerInsight {
   ltr: number;
   /** share of all 0–8 in the window that mention it */
   shareOfDetractors: number;
+  /** LTR points this issue cost: its 0–8 surveys as a share of all surveys (what LTR would gain if they had been 9–10) */
+  points: number;
   /** mentions per 100 commented surveys: last 4 weeks vs the 8 before */
   recent: number; before: number; rising: boolean;
   examples: SurveyRecord[];
@@ -85,8 +87,28 @@ export interface Insights {
   owners: OwnerInsight[];
   /** 9–10 that describe a problem, by owner */
   absorbed: { total: number; promoters: number };
+  /** every 0–8 that any team card covers (each survey once): the points all team-owned causes cost together */
+  teamPoints: { detractors: number; points: number };
+  lukewarm: Lukewarm | null;
   weekday: WeekdayEffect | null;
   concentration: Concentration | null;
+}
+
+/** The 7–8s: detractors by the LTR rule, but often happy members who stopped short of a 9. */
+export interface Lukewarm {
+  n: number;
+  shareOfDetractors: number;
+  points: number;
+  noComment: number;
+  /** comments the tagger read as positive */
+  praise: number;
+  /** recent weeks (up to 5 ending at the report week) */
+  perWeek: number;
+  weeklyN: number;
+  /** LTR points from turning two 7–8s a week into 9s */
+  twoAWeek: number;
+  /** most common themes in their comments (theme id, count), praise excluded */
+  reasons: { theme: string; count: number }[];
 }
 
 export interface WeekdayEffect { days: { day: number; n: number; ltr: number }[]; low: { label: string; n: number; ltr: number; rest: number; z: number } }
@@ -102,7 +124,7 @@ const zDiff = (p1: number, n1: number, p2: number, n2: number) => {
  * `surveys` = LTR surveys (geo-filtered). `toFw` = the week being reported; the window is FW1..toFw, trends use the last
  * 4 weeks vs the 8 before. `divisionOf` gives a survey's division.
  */
-export function buildInsights(surveys: SurveyRecord[], toFw: number, divisionOf: (s: SurveyRecord) => string | null): Insights {
+export function buildInsights(surveys: SurveyRecord[], toFw: number, divisionOf: (s: SurveyRecord) => string | null, tags: Map<string, ThemeTag> = new Map()): Insights {
   const scored = surveys.filter((s) => s.ltr !== null && s.fw <= toFw);
   const n = scored.length;
   const dets = scored.filter((s) => s.ltr! <= 8);
@@ -132,15 +154,44 @@ export function buildInsights(surveys: SurveyRecord[], toFw: number, divisionOf:
     if (rising) evidence.push('rising');
     if (hotspot) evidence.push('hotspot');
     return {
-      def, mentions: hit.length, detractors: det, promoters: prom, ltr, shareOfDetractors: pct(det, dets.length),
+      def, mentions: hit.length, detractors: det, promoters: prom, ltr, shareOfDetractors: pct(det, dets.length), points: pct(det, n),
       recent, before, rising, examples: [...hit].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3), hotspot, evidence,
     };
   }).filter((o) => o.evidence.some((e) => e !== 'hotspot')) // a hotspot alone isn't evidence of a problem
     .sort((a, b) => b.detractors - a.detractors || b.mentions - a.mentions);
   const absorbedIds = new Set(commented.filter((s) => s.ltr! >= 9 && matches.get(s.id)!.length).map((s) => s.id));
 
-  return { window: { fromFw: 1, toFw }, base, owners, absorbed: { total: absorbedIds.size, promoters: scored.filter((s) => s.ltr! >= 9).length }, weekday: weekdayEffect(scored), concentration: concentration(scored, toFw) };
+  const shown = new Set(owners.map((o) => o.def.id));
+  const teamDets = dets.filter((s) => (matches.get(s.id) ?? []).some((m) => shown.has(m))).length;
+  return {
+    window: { fromFw: 1, toFw }, base, owners, absorbed: { total: absorbedIds.size, promoters: scored.filter((s) => s.ltr! >= 9).length },
+    teamPoints: { detractors: teamDets, points: pct(teamDets, n) }, lukewarm: lukewarm(scored, dets.length, toFw, tags),
+    weekday: weekdayEffect(scored), concentration: concentration(scored, toFw),
+  };
 }
+
+export function lukewarm(scored: SurveyRecord[], allDets: number, toFw: number, tags: Map<string, ThemeTag>): Lukewarm | null {
+  const n = scored.length;
+  const mid = scored.filter((s) => s.ltr === 7 || s.ltr === 8);
+  if (mid.length < 10 || !n) return null;
+  const recent = [0, 1, 2, 3, 4].map((k) => scored.filter((s) => s.fw === toFw - k)).filter((w) => w.length > 0);
+  const weeklyN = recent.length ? recent.reduce((a, w) => a + w.length, 0) / recent.length : 0;
+  const perWeek = recent.length ? recent.reduce((a, w) => a + w.filter((s) => s.ltr === 7 || s.ltr === 8).length, 0) / recent.length : 0;
+  const counts = new Map<string, number>();
+  let praise = 0;
+  for (const s of mid) {
+    const t = tags.get(s.id);
+    if (!t) continue;
+    if (t.sentiment === 'Positive') { praise++; continue; }
+    if (t.primary !== 'other') counts.set(t.primary, (counts.get(t.primary) ?? 0) + 1);
+  }
+  return {
+    n: mid.length, shareOfDetractors: pct(mid.length, allDets), points: pct(mid.length, n), noComment: mid.filter((s) => !s.comment.trim()).length, praise,
+    perWeek, weeklyN, twoAWeek: weeklyN ? (100 * 2) / weeklyN : 0,
+    reasons: [...counts].map(([theme, count]) => ({ theme, count })).sort((a, b) => b.count - a.count).slice(0, 3),
+  };
+}
+
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -239,6 +290,10 @@ export interface WeekOutlook {
   likely: [number, number];
   needed: number;
   remaining: number;
+  /** recent 9–10 rate */
+  rate: number;
+  /** detractor budget: 0–8 the whole projected week can hold at the benchmark, how many are left, and how many a normal finish brings */
+  budget: { allowed: number; left: number; expected: number };
 }
 
 /**
@@ -262,7 +317,9 @@ export function weekOutlook(ltr: SurveyRecord[], fw: number, through: ISODate, b
   const promoters = so.filter((s) => s.ltr! >= 9).length;
   const o = finishOdds({ n: so.length, promoters }, projectedN, st.rate, benchmark, st.m);
   if (!o) return null;
-  return { fw, through, days, soFar: { n: so.length, promoters, pct: (100 * promoters) / so.length }, projectedN, chance: o.chance, likely: o.likely, needed: o.needed, remaining: o.remaining };
+  const allowed = Math.floor((projectedN * (100 - benchmark)) / 100 + 1e-9);
+  const budget = { allowed, left: allowed - (so.length - promoters), expected: Math.round(o.remaining * (1 - st.rate)) };
+  return { fw, through, days, soFar: { n: so.length, promoters, pct: (100 * promoters) / so.length }, projectedN, chance: o.chance, likely: o.likely, needed: o.needed, remaining: o.remaining, rate: st.rate, budget };
 }
 
 /** A short brief for the team that owns an insight (redacted quotes, store numbers only). */
@@ -272,7 +329,7 @@ export function ownerBrief(o: OwnerInsight, base: Insights['base'], window: Insi
     '',
     `• ${o.mentions} member${o.mentions === 1 ? '' : 's'} described: ${o.def.what.toLowerCase()}. LTR among them: ${o.ltr.toFixed(0)}% (all members: ${base.ltr.toFixed(1)}%).`,
   ];
-  if (o.detractors) lines.push(`• ${o.detractors} of them scored 0–8: ${o.shareOfDetractors.toFixed(0)}% of all ${base.detractors} detractors.`);
+  if (o.detractors) lines.push(`• ${o.detractors} of them scored 0–8: ${o.shareOfDetractors.toFixed(0)}% of all ${base.detractors} detractors, worth about ${o.points.toFixed(1)} LTR points.`);
   if (o.promoters) lines.push(`• ${o.promoters} still scored 9–10 but described the problem; the associate absorbed it.`);
   if (o.rising) lines.push(`• Rising: ${o.recent.toFixed(1)} mentions per 100 comments in the last 4 weeks vs ${o.before.toFixed(1)} in the 8 before.`);
   if (o.hotspot) lines.push(`• Most often in ${o.hotspot.division.charAt(0) + o.hotspot.division.slice(1).toLowerCase()}: ${o.hotspot.rate.toFixed(1)} per 100 comments vs ${o.hotspot.others.toFixed(1)} elsewhere.`);

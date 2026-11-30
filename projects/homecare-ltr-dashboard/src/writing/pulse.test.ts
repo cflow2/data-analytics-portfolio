@@ -60,6 +60,15 @@ describe('daily pulse', () => {
     expect(detractorSummary('N/A')).toBeNull();
   });
 
+  it('LTR watch gives the detractor budget for the rest of the week', () => {
+    const f = pulseFacts(ds, '2026-11-04');
+    expect(f.outlook).not.toBeNull();
+    const b = f.outlook!.budget;
+    expect(b.allowed).toBe(Math.floor((f.outlook!.projectedN * 7) / 100 + 1e-9));
+    const t = pulseScript(f);
+    expect(t).toMatch(/• \*\*LTR:\*\* FW40 (can absorb about \*\*\d+ more detractors?\*\* and still finish at 93; a normal rest of the week brings about \*\*\d+\*\*|is already)/);
+  });
+
   it('stays within two minutes on every day of a month', () => {
     for (let d = 1; d <= 30; d++) {
       const date = `2026-11-${String(d).padStart(2, '0')}`;
@@ -75,7 +84,7 @@ describe('daily pulse', () => {
     const t = pulseScript(f);
     expect(t).toMatch(/\*\*Week recap, FW40\*\*/);
     expect(t).toMatch(/Saturday through Thursday, FW40 is at \*\*\d+\.\d%\*\* on \d+ surveys/);
-    expect(t).toMatch(/today can take \*\*\d+ more\*\*|more\*\* than a typical week can take/);
+    expect(t).toMatch(/FW40 can absorb about \*\*\d+ more detractors?\*\* and still finish at 93; a normal Friday brings about \*\*\d+\*\*|already \*\*\d+ detractors?\*\* past|today can take/);
     expect(t).toMatch(/we need \*\*[\d,]+ today\*\* to beat FW39|already/);
     expect(t).not.toMatch(/So far in FW40/); // the recap replaces the daily week-to-date line
     expect(pulseScript(pulseFacts(ds, '2026-11-05'))).not.toMatch(/Week recap/);
