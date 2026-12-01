@@ -91,11 +91,18 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
       if (b.kind === 'tracker') {
         // Fold earlier Medallia/commentary rows for the same survey into the Tracker record.
         const secondary = new Map<string, SurveyRecord[]>();
-        for (const s of existing) if (!isTrackerRecord(s)) secondary.set(surveyKey(s), [...(secondary.get(surveyKey(s)) ?? []), s]);
+        const secByAppt = new Map<string, SurveyRecord[]>();
+        const apptKey = (s: Pick<SurveyRecord, 'appointmentId' | 'date' | 'ltr'>) => `${normalizeApptId(s.appointmentId)}|${s.date}|${s.ltr}`;
+        for (const s of existing) if (!isTrackerRecord(s)) {
+          secondary.set(surveyKey(s), [...(secondary.get(surveyKey(s)) ?? []), s]);
+          if (s.appointmentId) secByAppt.set(apptKey(s), [...(secByAppt.get(apptKey(s)) ?? []), s]);
+        }
+        const taken = new Set<string>();
+        const takeFrom = (list: SurveyRecord[] | undefined) => { const x = list?.find((r) => !taken.has(r.id)); if (x) taken.add(x.id); return x; };
         for (const s of incoming) {
           const prev = byId.get(s.id);
           if (prev?.attrs && !s.attrs) s.attrs = prev.attrs;
-          const sec = secondary.get(surveyKey(s))?.shift();
+          const sec = (s.appointmentId ? takeFrom(secByAppt.get(apptKey(s))) : undefined) ?? takeFrom(secondary.get(surveyKey(s)));
           if (sec) { mergeInto(s, sec); deletes.push(sec.id); merged++; }
           puts.push(s);
         }
@@ -114,10 +121,15 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
         }
       } else {
         const primary = existing.filter(isTrackerRecord);
-        const byAppt = new Map(primary.filter((s) => s.appointmentId).map((s) => [s.appointmentId!, s]));
+        // One appointment can have more than one survey (repeat visits, a second household member), so an
+        // appointment match also needs the same date and score, and each Tracker survey takes one match only.
+        const apptKey = (s: Pick<SurveyRecord, 'appointmentId' | 'date' | 'ltr'>) => `${normalizeApptId(s.appointmentId)}|${s.date}|${s.ltr}`;
+        const byAppt = new Map<string, SurveyRecord[]>();
+        for (const s of primary) if (s.appointmentId) byAppt.set(apptKey(s), [...(byAppt.get(apptKey(s)) ?? []), s]);
         const byKey = new Map<string, SurveyRecord[]>();
         for (const s of primary) byKey.set(surveyKey(s), [...(byKey.get(surveyKey(s)) ?? []), s]);
-        const byComment = new Map(primary.filter((s) => s.comment).map((s) => [`${s.date}|${s.ltr}|${textKey(s.comment)}`, s]));
+        const byComment = new Map<string, SurveyRecord[]>();
+        for (const s of primary) if (s.comment) { const k = `${s.date}|${s.ltr}|${textKey(s.comment)}`; byComment.set(k, [...(byComment.get(k) ?? []), s]); }
         const byDateScoreNoComment = new Map<string, SurveyRecord[]>();
         for (const s of primary) if (!s.comment) { const k = `${s.date}|${s.ltr}`; byDateScoreNoComment.set(k, [...(byDateScoreNoComment.get(k) ?? []), s]); }
         const used = new Set<string>();
@@ -125,9 +137,9 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
         for (const s of incoming) {
           let target = byId.get(s.id);
           if (target && !isTrackerRecord(target)) { puts.push(s); continue; } // same secondary row re-uploaded
-          target ??= (s.appointmentId ? byAppt.get(s.appointmentId) : undefined);
+          if (!target && s.appointmentId) target = byAppt.get(apptKey(s))?.find((x) => !used.has(x.id));
           if (!target && s.storeNo) target = byKey.get(surveyKey(s))?.find((x) => !used.has(x.id));
-          if (!target && s.comment) target = byComment.get(`${s.date}|${s.ltr}|${textKey(s.comment)}`);
+          if (!target && s.comment) target = byComment.get(`${s.date}|${s.ltr}|${textKey(s.comment)}`)?.find((x) => !used.has(x.id));
           if (!target && b.kind === 'commentary') {
             const pool = (byDateScoreNoComment.get(`${s.date}|${s.ltr}`) ?? []).filter((x) => !used.has(x.id));
             if (pool.length === 1) target = pool[0];

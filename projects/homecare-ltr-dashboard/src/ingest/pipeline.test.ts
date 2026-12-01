@@ -240,3 +240,44 @@ describe('Medallia Responses count for LTR (Medallia is the source of truth)', (
     expect(p.build!.surveys[0].ltr).toBe(10);
   });
 });
+
+describe('one appointment with two surveys (repeat visit)', () => {
+  // The Tracker and Medallia number surveys differently, so they are matched by appointment. A second survey on
+  // the same appointment (another day) must not be folded into the first one.
+  const base = demo.surveys.find((s) => s.fw === 40 && s.ltr === 10)!;
+  const tracker = (): ArrayBuffer => {
+    const wb = XLSX.utils.book_new();
+    const t = { ...base, id: '9000001', comment: '' };
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(trackerAoa([t])), 'Export Data');
+    return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  };
+  const later = new Date(new Date(base.date + 'T12:00:00Z').getTime() + 86_400_000).toISOString().slice(0, 10);
+  const us = (iso: string) => { const [y, m, d] = iso.split('-'); return `${Number(m)}/${Number(d)}/${y}`; };
+  const medallia = (): ArrayBuffer => {
+    const aoa = [
+      ['Surveyid for internal use (e.g. RI link)', 'Survey Program', 'Response date (Pacific Time)', 'Store Number', 'Appointment ID', 'Likelihood to Recommend'],
+      ['5000001.0', 'MyLowe’s Rewards HomeCare+', us(base.date), base.storeNo, base.appointmentId, 10],
+      ['5000002.0', 'MyLowe’s Rewards HomeCare+', us(later), base.storeNo, base.appointmentId, 9],
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Responses');
+    return XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  };
+  const load = async (d: HomeCareDB, order: ('t' | 'm')[]) => {
+    for (const o of order) {
+      const buf = o === 't' ? tracker() : medallia();
+      await commitParsed(parseFile(req(o === 't' ? 'LTR_Tracker_repeat.xlsx' : 'lowes_Responses_Export_repeat.xlsx', buf)), { database: d });
+    }
+    return (await d.surveys.toArray()).filter(countsForLtr);
+  };
+
+  it.each([['Tracker, then Medallia', ['t', 'm']], ['Medallia, then Tracker', ['m', 't']]] as const)('%s: both surveys count, the matching one once', async (label, order) => {
+    const all = await load(new HomeCareDB(`repeat-${label}`), [...order]);
+    expect(all.map((s) => [s.date, s.ltr]).sort()).toEqual([[base.date, 10], [later, 9]]);
+  });
+
+  it('uploading Medallia twice does not add surveys', async () => {
+    const all = await load(new HomeCareDB('repeat-twice'), ['t', 'm', 'm']);
+    expect(all).toHaveLength(2);
+  });
+});

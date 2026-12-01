@@ -75,7 +75,7 @@ export function talkTrack(m: SlideMetrics, drivers: DriverValue[], e: SlideEdits
   back.push(`• Exact LTR: FW${m.fw} ${pct1(cur)}% (${cur.promoters} of ${cur.n}); FW${m.fw - 1} ${pct1(prior)}% (${prior.promoters} of ${prior.n}).`);
   back.push(ytd && ytd.source !== 'Tracker'
     ? `• Year to date: ${ytd.ltr?.toFixed(1)}% on ${ytd.n.toLocaleString('en-US')} surveys (${ytd.note}); the Tracker shows ${pct1(m.ytd)}% on ${m.ytd.n.toLocaleString('en-US')}.`
-    : `• Year to date: ${pct1(m.ytd)}% on ${m.ytd.n.toLocaleString('en-US')} surveys (Tracker).`);
+    : `• Year to date: ${pct1(m.ytd)}% on ${m.ytd.n.toLocaleString('en-US')} surveys (loaded survey responses).`);
   back.push(`• Allowance at ${benchmark}: floor(${cur.n} × 0.07) = ${cur.allowed}; actual 0–8 = ${cur.low08}.`);
   back.push(`• Regions under 10 surveys (asterisked): ${m.regions.filter((r) => r.lowCount).map((r) => `${r.region} (n=${r.cur.n})`).join(', ') || 'none'}.`);
   if (extras.points) back.push(`• ${extras.points}`);

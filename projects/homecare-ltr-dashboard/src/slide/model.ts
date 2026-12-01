@@ -46,7 +46,7 @@ export function buildModel(surveys: SurveyRecord[], analytics: AttributeWeekly[]
   const configRegions = new Set(Object.values(cfg.divisions).flat());
   checks.push({ id: 'counts', label: 'Survey count by week', status: m.cur.n ? 'ok' : 'warn', detail: m.trend.map((w) => `FW${w.fw} ${w.n}`).join(' · ') });
   const range = ytdRangeFor(ranges, fw);
-  const trackerYtd = `Tracker ${m.ytd.ltr === null ? '—' : m.ytd.ltr.toFixed(2)}% on ${m.ytd.n.toLocaleString('en-US')} (FW1–FW${fw})`;
+  const trackerYtd = `Loaded surveys ${m.ytd.ltr === null ? '—' : m.ytd.ltr.toFixed(2)}% on ${m.ytd.n.toLocaleString('en-US')} (FW1–FW${fw})`;
   const ytd: YtdValue = ytdOverride
     ? { ltr: ytdOverride.ltr, display: displayWhole(ytdOverride.ltr), n: ytdOverride.n, source: 'Entered', note: 'typed in on the LTR Slide' }
     : range
