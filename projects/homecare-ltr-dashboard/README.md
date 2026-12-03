@@ -95,6 +95,7 @@ Each import produces a **validation report**: rows read/kept/dropped and why, da
 - The JSON backup contains original text — keep it on the work laptop.
 - **Customer name and phone** (appointment file, or a Medallia export that has them, or typed in the email composer) stay in IndexedDB and appear only inside the **Email SM** composer, never on screens, tables, exports or in Presentation mode. The composer quotes the customer's **original** comment, because the store needs the exact words; it reaches Outlook only when you click Copy.
 - **RedVest Associate names** from the appointment file may appear anywhere: screens, filters, tables, exports and Presentation mode (decision of 11/25/2026). Names written *inside* comment text are still redacted.
+- **Store manager names** from the follow-up SM column appear on **Follow-up Aging** (the responsiveness and open-case tables, and their exports) and in the Email SM composer, never in Presentation mode (decision of 12/3/2026). Elsewhere they stay off screens, and names inside comments and insights are still redacted.
 
 ## Theme tagging (rules engine)
 
@@ -292,8 +293,9 @@ The Tracker's Detractors tab can carry four more columns. Each is optional, so o
 
 - **Cards:** open cases, overdue (past Follow-up Due, or 48+ hours without one), % contacted, and median days to contact with the share contacted within 2 days.
 - **Open cases by age:** 0–2, 3–7, 8–14, 15–30 and 31+ days, split into *Not logged* (no row on the Tracker's Detractors tab), *No follow-up recorded* and *Email only*.
-- **Responsiveness** by store, district or region: detractors, logged, % contacted, open, overdue, oldest open case and median days to contact. Most overdue first. Stores are listed by number; SM names stay off screens, as elsewhere.
-- **Open cases, oldest first**, each with **Email SM**.
+- **Responsiveness** by store, district or region: detractors, logged, % contacted, open, overdue, oldest open case and median days to contact. Most overdue first. Grouped by store, it shows the store's SM.
+- **Open cases, oldest first**, with the SM and **Email SM**.
+- **SM names** come from the follow-up rows' SM column: the survey's own row, else the store's most recent SM. They are hidden in Presentation mode.
 
 **Days to contact.** The Tracker's **Contacted On** column gives the exact day. Without it, the app times a case from its upload history: each follow-up row keeps the data date of the first upload that had it, the last upload where it was still open, and the first upload where it was Documented (a Tracker's data date is its latest survey date). Contact happened *by* that upload, so the value is shown with ≤; daily uploads make it close to exact. Cases already Documented the first time the app saw them aren't timed, so timings build up from the first upload onward. `src/analytics/followupAging.ts`, tested in `followupAging.test.ts`.
 

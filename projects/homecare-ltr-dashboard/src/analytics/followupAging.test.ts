@@ -9,6 +9,17 @@ const fu = (o: Partial<FollowUpRecord>): FollowUpRecord =>
   ({ id: `fu-${o.surveyId}`, date: '2026-11-28', fw: 44, score: 0, comment: '', storeNo: '1117', sm: '', insights: '', region: 'R5', status: 'Missing', sourceFile: 'f', ...o });
 const stores = new Map<string, StoreRecord>();
 
+describe('SM names', () => {
+  it("uses the survey's own row, else the store's most recent SM", async () => {
+    const { smByStore } = await import('./followupAging');
+    const rows = [fu({ surveyId: 'x', storeNo: '1117', sm: 'Old Name', date: '2026-10-01' }), fu({ surveyId: 'y', storeNo: '1117', sm: ' New Name ', date: '2026-11-01' }), fu({ surveyId: 'z', storeNo: '2646', sm: '' })];
+    expect([...smByStore(rows)]).toEqual([['1117', 'New Name']]);
+    const cs = followupCases([survey('x', '2026-10-01', '1117', 2), survey('q', '2026-11-20', '1117', 5), survey('r', '2026-11-20', '2646', 5)], rows, new Map(), stores, '2026-12-03');
+    expect(Object.fromEntries(cs.map((c) => [c.id, c.sm]))).toEqual({ x: 'Old Name', q: 'New Name', r: '' });
+    expect(responsiveness(cs, 'store').find((g) => g.key === '1117')!.sm).toBe('New Name');
+  });
+});
+
 describe('upload history', () => {
   it('records first seen, last seen open, and first seen Documented across uploads', () => {
     const day1 = [fu({ surveyId: 'a', status: 'Email only' })];
@@ -89,7 +100,7 @@ describe('aging and responsiveness', () => {
       ['1117', 2, 1, 0, 2, 1, 5, null, 0, false],
       ['2646', 2, 2, 1, 1, 0, 34, 3, 1, true],
     ]);
-    expect(responsiveness(cases, 'region').map((x) => [x.key, x.cases])).toEqual([['R5', 4]]);
+    expect(responsiveness(cases, 'region').map((x) => [x.key, x.cases, x.sm])).toEqual([['R5', 4, '']]);
     expect(agingSummary(cases)).toMatchObject({ cases: 4, open: 3, overdue: 1, documentedPct: 25, medianContact: 3, timed: 1, allExact: true, within2Pct: 0 });
   });
 });

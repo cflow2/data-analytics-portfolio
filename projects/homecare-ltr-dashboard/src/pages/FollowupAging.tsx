@@ -71,6 +71,8 @@ export function FollowupAging() {
   const groupName = by === 'store' ? 'Store' : by === 'district' ? 'District' : 'Region';
   const gcols: Col<GroupRow>[] = [
     { id: 'key', header: groupName, value: (r) => (by === 'store' ? lbl(r.key) : r.key), width: by === 'store' ? 190 : 110 },
+    ...(by === 'store' && !presentation ? [{ id: 'sm', header: 'SM', value: (r: GroupRow) => r.sm, width: 150,
+      cell: (r: GroupRow) => (r.sm ? r.sm : <span className="text-muted">—</span>) } as Col<GroupRow>] : []),
     ...(by !== 'region' ? [{ id: 'region', header: 'Region', value: (r: GroupRow) => r.region, width: 70 } as Col<GroupRow>] : []),
     ...(by === 'store' ? [{ id: 'district', header: 'District', value: (r: GroupRow) => r.district, width: 84 } as Col<GroupRow>] : []),
     { id: 'cases', header: 'Detractors', value: (r) => r.cases, align: 'right', width: 90 },
@@ -99,6 +101,8 @@ export function FollowupAging() {
       cell: (r) => <span className={cx('font-semibold', r.overdue && 'text-surveys')}>{r.daysSince}{r.overdue && <span className="sr-only"> overdue</span>}</span> },
     { id: 'date', header: 'Survey', value: (r) => r.date, cell: (r) => <span className="whitespace-nowrap">{monthDay(r.date)}</span>, width: 70 },
     { id: 'store', header: 'Store', value: (r) => lbl(r.storeNo), width: 180 },
+    ...(!presentation ? [{ id: 'sm', header: 'SM', value: (r: CaseRow) => r.sm, width: 140,
+      cell: (r: CaseRow) => (r.sm ? r.sm : <span className="text-muted">—</span>) } as Col<CaseRow>] : []),
     { id: 'region', header: 'Region', value: (r) => r.region, width: 64 },
     { id: 'score', header: 'Score', value: (r) => r.score, align: 'right', width: 60,
       cell: (r) => <span className={cx('font-semibold', r.band === '0-6' && 'text-surveys')}>{r.score}</span> },
@@ -153,7 +157,7 @@ export function FollowupAging() {
                 <li><strong className="text-ink">Contacted On</strong> on the Tracker's Detractors tab gives the exact day.</li>
                 <li>Otherwise the app times a case from its uploads: seen open on one upload, contacted on a later one, so contact happened <strong className="text-ink">by</strong> that upload (shown with ≤). Daily uploads make this close to exact.</li>
                 <li>Cases already contacted the first time the app saw them aren't timed.</li>
-                <li>Stores are ranked by store number, not by SM name; SM names stay off screens, as elsewhere in the app.</li>
+                <li>SM names come from the Tracker's SM column: the survey's own row, else the store's most recent SM. They're hidden in Present mode.</li>
               </ul>
             </Card>
           </div>

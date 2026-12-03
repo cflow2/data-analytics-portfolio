@@ -14,6 +14,20 @@ export interface CaseRow extends DetractorRow {
   contactDays: number | null;
   /** true when the Tracker's Contacted On date gave the day; false when it is "by" the upload that first showed it */
   contactExact: boolean;
+  /** store manager: this survey's follow-up row, else the store's most recent SM ('' when none is listed) */
+  sm: string;
+}
+
+/** The most recent SM name listed for each store on the follow-up rows. */
+export function smByStore(followups: FollowUpRecord[]): Map<string, string> {
+  const m = new Map<string, { date: ISODate; name: string }>();
+  for (const f of followups) {
+    const name = f.sm.trim();
+    if (!name) continue;
+    const cur = m.get(f.storeNo);
+    if (!cur || f.date > cur.date) m.set(f.storeNo, { date: f.date, name });
+  }
+  return new Map([...m].map(([k, v]) => [k, v.name]));
 }
 
 /**
@@ -34,10 +48,12 @@ export function followupCases(
   surveys: SurveyRecord[], followups: FollowUpRecord[], tags: Map<string, ThemeTag>, stores: Map<string, StoreRecord>, today: ISODate,
 ): CaseRow[] {
   const bySurvey = new Map(followups.filter((f) => f.surveyId).map((f) => [f.surveyId!, f]));
+  const storeSm = smByStore(followups);
   return detractorRows(surveys, followups, tags, stores, today).map((r) => {
     const f = bySurvey.get(r.id);
     const t = contactTiming(f, r.date);
-    return { ...r, logged: !!f, open: r.followUp !== 'Documented', contactDays: t?.days ?? null, contactExact: t?.exact ?? false };
+    return { ...r, logged: !!f, open: r.followUp !== 'Documented', contactDays: t?.days ?? null, contactExact: t?.exact ?? false,
+      sm: f?.sm.trim() || storeSm.get(r.storeNo) || '' };
   });
 }
 
@@ -76,6 +92,8 @@ export interface GroupRow {
   key: string;
   region: string;
   district: string;
+  /** store groups: the SM on the store's most recent case ('' when none is listed) */
+  sm: string;
   cases: number;
   logged: number;
   documented: number;
@@ -102,6 +120,7 @@ export function responsiveness(cases: CaseRow[], by: GroupBy): GroupRow[] {
     const documented = cs.length - open.length;
     return {
       key, region: cs[0].region, district: cs[0].district,
+      sm: by === 'store' ? ([...cs].sort((a, b) => b.date.localeCompare(a.date)).find((c) => c.sm)?.sm ?? '') : '',
       cases: cs.length, logged: cs.filter((c) => c.logged).length, documented, documentedPct: (100 * documented) / cs.length,
       open: open.length, overdue: cs.filter((c) => c.overdue).length,
       oldestOpen: open.length ? Math.max(...open.map((c) => c.daysSince)) : null,
