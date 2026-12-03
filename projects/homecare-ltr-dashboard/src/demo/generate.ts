@@ -334,6 +334,11 @@ export function generateDemoData(seed = 4040): DemoData {
         storeNo: s.storeNo, sm: SM_NAMES[i % SM_NAMES.length],
         insights: status === 'Documented' ? DOCUMENTED[i % DOCUMENTED.length].replace('{d}', d.slice(5).replace('-', '/')) : 'Sent email to SM',
         region: s.region, status, sourceFile: DEMO_SOURCE, demo: true,
+        // Upload history, as if the Tracker were uploaded daily: logged the next day, contact 1–6 days after the survey.
+        firstSeenOn: addDays(s.date, 1),
+        ...(status === 'Documented'
+          ? { lastOpenSeenOn: addDays(s.date, 1), documentedOn: addDays(s.date, [2, 2, 3, 5, 6, 4][i % 6]) }
+          : { lastOpenSeenOn: addDays(s.date, 3) }),
       });
     });
   }

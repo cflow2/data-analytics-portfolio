@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
 const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
-const ROUTES = ['/', '/command', '/trends', '/regions', '/detractors', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask', '/review', '/data', '/settings'];
+const ROUTES = ['/', '/command', '/trends', '/regions', '/detractors', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask', '/review', '/data', '/settings'];
 
 (async () => {
   const html = path.resolve(__dirname, '../dist/index.html');

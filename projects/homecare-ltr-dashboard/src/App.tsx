@@ -7,6 +7,7 @@ import { Placeholder } from '@/pages/Placeholder';
 import { LtrTrends } from '@/pages/LtrTrends';
 import { RegionalDrilldown } from '@/pages/RegionalDrilldown';
 import { Detractors } from '@/pages/Detractors';
+import { FollowupAging } from '@/pages/FollowupAging';
 import { Attributes } from '@/pages/Attributes';
 import { VocThemes } from '@/pages/VocThemes';
 import { Insights } from '@/pages/Insights';
@@ -19,7 +20,7 @@ import { VocHub } from '@/pages/VocHub';
 import { SCREENS } from '@/screens';
 
 const BUILT: Record<string, () => JSX.Element> = {
-  '/': VocHub, '/command': CommandCenter, '/trends': LtrTrends, '/regions': RegionalDrilldown, '/detractors': Detractors, '/attributes': Attributes,
+  '/': VocHub, '/command': CommandCenter, '/trends': LtrTrends, '/regions': RegionalDrilldown, '/detractors': Detractors, '/followup': FollowupAging, '/attributes': Attributes,
   '/voc': VocThemes, '/insights': Insights, '/review': ReviewQueue, '/ask': Ask, '/slide': LtrSlide, '/subscriptions': Subscriptions, '/pulse': DailyPulse,
   '/data': DataManager, '/settings': Settings,
 };

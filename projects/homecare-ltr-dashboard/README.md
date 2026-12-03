@@ -282,8 +282,20 @@ The Tracker's Detractors tab can carry four more columns. Each is optional, so o
 | **Status** | The dropdown value is shown under the follow-up pill and exported. *Resolved* and *SM Contacted Customer* count as **Documented**; *Emailed SM…*, *Pending SM Response*, *Follow-up Sent* and *Unable to Reach…* count as **Email only**. The Insights note can still raise a row to Documented when it describes contact. The row keeps whichever of the two shows more progress. |
 | **Root Cause** | Shown as **Store-confirmed cause** beside the app's comment-based root cause, so the two can be compared. |
 | **Follow-up Due** | Shown as **Due**. A row with a due date is overdue once that date passes without documented contact; rows without one keep the 48-hour rule. |
+| **Contacted On** | The day the store reached the member. Makes the row **Documented** and gives **Follow-up Aging** an exact days-to-contact. |
 
 **Not on the Tracker's Detractors tab yet** (Detractors screen) lists 0–8 surveys that no follow-up row links to, for this week, the last four weeks, or since the first logged detractor. **Copy rows for the Tracker** copies them tab-separated in the Detractors tab's first five columns (LL, Store, Score, Comment, Survey ID), with the customer's original comment, ready to paste into the first empty row. The original text reaches the clipboard only on that click, as with Email SM.
+
+## Follow-up Aging
+
+**Follow-up Aging** (Report) answers how long detractors stay open and which stores reach members fastest, over the last 4 or 13 weeks or the fiscal year to date (the filters apply).
+
+- **Cards:** open cases, overdue (past Follow-up Due, or 48+ hours without one), % contacted, and median days to contact with the share contacted within 2 days.
+- **Open cases by age:** 0–2, 3–7, 8–14, 15–30 and 31+ days, split into *Not logged* (no row on the Tracker's Detractors tab), *No follow-up recorded* and *Email only*.
+- **Responsiveness** by store, district or region: detractors, logged, % contacted, open, overdue, oldest open case and median days to contact. Most overdue first. Stores are listed by number; SM names stay off screens, as elsewhere.
+- **Open cases, oldest first**, each with **Email SM**.
+
+**Days to contact.** The Tracker's **Contacted On** column gives the exact day. Without it, the app times a case from its upload history: each follow-up row keeps the data date of the first upload that had it, the last upload where it was still open, and the first upload where it was Documented (a Tracker's data date is its latest survey date). Contact happened *by* that upload, so the value is shown with ≤; daily uploads make it close to exact. Cases already Documented the first time the app saw them aren't timed, so timings build up from the first upload onward. `src/analytics/followupAging.ts`, tested in `followupAging.test.ts`.
 
 ## Email the store manager (Detractors)
 

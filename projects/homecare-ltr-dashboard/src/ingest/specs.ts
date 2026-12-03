@@ -110,6 +110,7 @@ export const SPECS: KindSpec[] = [
       { key: 'trackerStatus', label: 'Status', required: false, aliases: ['status', 'follow-up status', 'follow up status'] },
       { key: 'smRootCause', label: 'Root Cause', required: false, aliases: ['root cause', 'sm root cause'] },
       { key: 'dueDate', label: 'Follow-up Due', required: false, aliases: ['follow-up due', 'follow up due', 'due date', 'due'] },
+      { key: 'contactedOn', label: 'Contacted On', required: false, aliases: ['contacted on', 'contacted', 'contact date', 'date contacted', 'customer contacted'] },
     ],
   },
   {

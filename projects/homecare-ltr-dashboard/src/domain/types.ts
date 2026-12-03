@@ -135,6 +135,14 @@ export interface FollowUpRecord {
   smRootCause?: string;
   /** The Tracker's Follow-up Due date. */
   dueDate?: ISODate;
+  /** The Tracker's Contacted On date (optional column): when the store reached the member. */
+  contactedOn?: ISODate;
+  /** Upload history, kept across re-uploads: the data date of the first upload that had this row… */
+  firstSeenOn?: ISODate;
+  /** …of the latest upload where it was not yet Documented… */
+  lastOpenSeenOn?: ISODate;
+  /** …and of the first upload where it was Documented. */
+  documentedOn?: ISODate;
   sourceFile: string;
   redactionUncertain?: boolean;
   demo?: boolean;

@@ -32,7 +32,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Single file opens from file://', (await page.title()).includes('HomeCare+'));
   // Empty states: with nothing loaded, every data screen names the files to upload.
   const emptyMissing = [];
-  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
+  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
     await page.goto(url + '#' + r); await page.waitForTimeout(500);
     const body = await main();
     if (!/Go to Data Manager|Upload these files|Nothing is loaded|No data/i.test(body) || /This screen hit a problem/.test(body)) emptyMissing.push(r);

@@ -4,6 +4,7 @@ const PATHS: Record<string, string> = {
   trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
   alert: 'M12 3l9 16H3zM12 10v4M12 17h.01',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',
   bars: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   chat: 'M4 5h16v11H8l-4 4z',
   phone: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',

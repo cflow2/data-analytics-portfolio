@@ -263,6 +263,8 @@ function buildFollowups(baseCtx: Ctx, rows: unknown[][], map: Record<string, num
     if (smRootCause) rec.smRootCause = smRootCause;
     const due = parseDateCell(get(row, map, 'dueDate'));
     if (due) rec.dueDate = due;
+    const contacted = parseDateCell(get(row, map, 'contactedOn'));
+    if (contacted) { rec.contactedOn = contacted; if (rec.status !== 'Documented') rec.status = 'Documented'; }
     if (surveyId) { rec.surveyId = surveyId; rec.surveyIdFrom = 'file'; }
     if (c.uncertain || i.uncertain) rec.redactionUncertain = true;
     trackDate(r, dw.date, dw.fw);

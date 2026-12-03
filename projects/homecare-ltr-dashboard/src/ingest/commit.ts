@@ -1,5 +1,5 @@
 /** Writes parsed records into IndexedDB: dedupes, merges sources, honours locked weeks, cross-checks follow-ups. */
-import type { ISODate } from '@/lib/dates';
+import { todayISO, type ISODate } from '@/lib/dates';
 import { db as defaultDb, type HomeCareDB } from '@/db/db';
 import { countsForLtr, isTrackerRecord } from '@/domain/survey';
 import type { FollowUpRecord, OriginalText, StoreRecord, SurveyRecord } from '@/domain/types';
@@ -88,6 +88,33 @@ export function linkFollowups(fus: FollowUpRecord[], weekSurveys: SurveyRecord[]
     else if (f.surveyIdFrom === 'file') stats.idNotLoaded++;
   }
   return stats;
+}
+
+/**
+ * The data date of an upload: a Tracker's latest survey date (it is exported daily), else today.
+ * Never later than today.
+ */
+export function observedOn(b: { kind: string; surveys: { date: ISODate }[] }, today: ISODate = todayISO()): ISODate {
+  const latest = b.kind === 'tracker' ? b.surveys.reduce<ISODate | null>((m, s) => (!m || s.date > m ? s.date : m), null) : null;
+  return latest && latest < today ? latest : today;
+}
+
+/**
+ * Keep each follow-up's upload history: when it was first seen, the last time it was still open, and when it was
+ * first seen Documented. Lets the app time contact (to the precision of how often the Tracker is uploaded).
+ */
+export function carryHistory(fus: FollowUpRecord[], prev: (FollowUpRecord | undefined)[], on: ISODate): void {
+  fus.forEach((f, i) => {
+    const p = prev[i];
+    f.firstSeenOn = p?.firstSeenOn && p.firstSeenOn < on ? p.firstSeenOn : on;
+    if (f.status === 'Documented') {
+      f.lastOpenSeenOn = p?.lastOpenSeenOn;
+      f.documentedOn = p?.documentedOn && p.documentedOn <= on ? p.documentedOn : on;
+    } else {
+      f.lastOpenSeenOn = p?.lastOpenSeenOn && p.lastOpenSeenOn > on ? p.lastOpenSeenOn : on;
+      f.documentedOn = undefined;
+    }
+  });
 }
 
 export interface CommitOptions {
@@ -224,6 +251,10 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
       }
       const existing = await database.followups.bulkGet(fus.map((f) => f.id));
       if (b.kind === 'followup') report.alreadyLoaded = existing.filter(Boolean).length;
+      // Upload history: a row keeps its history when its id is unchanged, or (after a typo fix in the row) by its survey.
+      const linkedIds = [...new Set(fus.map((f) => f.surveyId).filter((x): x is string => !!x))];
+      const bySurvey = new Map((await database.followups.where('surveyId').anyOf(linkedIds).toArray()).map((x) => [x.surveyId!, x]));
+      carryHistory(fus, fus.map((f, i) => existing[i] ?? (f.surveyId ? bySurvey.get(f.surveyId) : undefined)), observedOn(b));
       await database.followups.bulkPut(fus);
       fws.forEach((w) => touchedWeeks.add(w));
     }
