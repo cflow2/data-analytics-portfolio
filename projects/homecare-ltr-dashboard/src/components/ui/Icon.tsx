@@ -24,6 +24,7 @@ const PATHS: Record<string, string> = {
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   x: 'M6 6l12 12M18 6L6 18',
+  filter: 'M4 6h16M7 12h10M10 18h4',
   mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
   copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
   menu: 'M4 6h16M4 12h16M4 18h16',

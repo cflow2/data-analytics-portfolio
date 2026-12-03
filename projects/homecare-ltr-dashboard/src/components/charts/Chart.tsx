@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import ReactEChartsCore from 'echarts-for-react/lib/core';
 import * as echarts from 'echarts/core';
-import { BarChart, LineChart } from 'echarts/charts';
+import { BarChart, LineChart, ScatterChart } from 'echarts/charts';
 import {
   AriaComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, TooltipComponent, AxisPointerComponent,
 } from 'echarts/components';
@@ -12,7 +12,7 @@ import { useUi } from '@/state/ui';
 import { Button, cx } from '@/components/ui/primitives';
 import { useChartTokens } from './tokens';
 
-echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, MarkAreaComponent, MarkLineComponent, AriaComponent, AxisPointerComponent, CanvasRenderer]);
+echarts.use([BarChart, LineChart, ScatterChart, GridComponent, LegendComponent, TooltipComponent, MarkAreaComponent, MarkLineComponent, AriaComponent, AxisPointerComponent, CanvasRenderer]);
 
 const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -33,7 +33,7 @@ export function useBaseOption(): (o: EChartsOption) => EChartsOption {
   });
 }
 
-export function Chart({ title, option, table, height = 260, ariaLabel, className, actions, fileName }: {
+export function Chart({ title, option, table, height = 260, ariaLabel, className, actions, fileName, onEvents, quiet }: {
   title?: ReactNode;
   option: EChartsOption;
   /** Data behind the chart: powers "Copy data" and the "View as table" fallback. */
@@ -43,6 +43,10 @@ export function Chart({ title, option, table, height = 260, ariaLabel, className
   className?: string;
   actions?: ReactNode;
   fileName?: string;
+  /** ECharts events, e.g. { click: (p) => … } */
+  onEvents?: Record<string, (p: { dataIndex: number; seriesIndex: number; name: string; data: unknown }) => void>;
+  /** Hide Copy PNG / Copy data (View as table stays, for accessibility). */
+  quiet?: boolean;
 }) {
   const ref = useRef<ReactEChartsCore>(null);
   const [asTable, setAsTable] = useState(false);
@@ -59,7 +63,7 @@ export function Chart({ title, option, table, height = 260, ariaLabel, className
         <div className="ml-auto flex flex-wrap items-center justify-end gap-1 whitespace-nowrap">
           {actions}
           {msg && <span role="status" className="text-xs text-grow">{msg}</span>}
-          {!presentation && (
+          {!presentation && !quiet && (
             <>
               <Button variant="ghost" className="h-7 px-2 text-xs" onClick={async () => {
                 const inst = ref.current?.getEchartsInstance();
@@ -82,7 +86,7 @@ export function Chart({ title, option, table, height = 260, ariaLabel, className
         </div>
       ) : (
         <div role="img" aria-label={ariaLabel}>
-          <ReactEChartsCore ref={ref} echarts={echarts} option={option} notMerge lazyUpdate style={{ height, width: '100%' }} opts={{ renderer: 'canvas' }} />
+          <ReactEChartsCore ref={ref} echarts={echarts} option={option} onEvents={onEvents} notMerge lazyUpdate style={{ height, width: '100%' }} opts={{ renderer: 'canvas' }} />
         </div>
       )}
     </section>

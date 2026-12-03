@@ -12,10 +12,10 @@
 :root {
   --c-ink: #12233f;
   --c-muted: #4a5568;
-  --c-bg: #f6f7f9;
+  --c-bg: #f5f6f8;
   --c-surface: #ffffff;
   --c-surface-2: #f0f2f5;
-  --c-border: #dce1e8;
+  --c-border: #e3e7ed;
   --c-calls: #0d4e9e;
   --c-calls-soft: #e3ecf8;
   --c-surveys: #a64d0d; /* brief: #B8560F, darkened for WCAG AA text on tints */
@@ -29,6 +29,11 @@
   --c-stable: #e6e9ee;
   --c-neutral: #c3cad5;
   --c-focus: #0d4e9e;
+  /* Voice of Customer Hub: blue = positive / improving, orange = needs attention, gray = neutral */
+  --c-pos: #1f4fd1;
+  --c-pos-soft: #eaf0fd;
+  --c-neg: #c2410c;
+  --c-neg-soft: #fff4ed;
   color-scheme: light;
 }
 [data-theme='dark'] {
@@ -51,11 +56,19 @@
   --c-stable: #2a3a57;
   --c-neutral: #3a4a66;
   --c-focus: #7fb0f0;
+  --c-pos: #8aa8f5;
+  --c-pos-soft: #1a2a52;
+  --c-neg: #f08a4b;
+  --c-neg-soft: #3a2212;
   color-scheme: dark;
 }
 
 @theme inline {
   --color-ink: var(--c-ink);
+  --color-pos: var(--c-pos);
+  --color-pos-soft: var(--c-pos-soft);
+  --color-neg: var(--c-neg);
+  --color-neg-soft: var(--c-neg-soft);
   --color-muted: var(--c-muted);
   --color-bg: var(--c-bg);
   --color-surface: var(--c-surface);

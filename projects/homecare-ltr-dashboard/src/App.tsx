@@ -15,12 +15,13 @@ import { Ask } from '@/pages/Ask';
 import { DailyPulse } from '@/pages/DailyPulse';
 import { LtrSlide } from '@/pages/LtrSlide';
 import { Subscriptions } from '@/pages/Subscriptions';
+import { VocHub } from '@/pages/VocHub';
 import { SCREENS } from '@/screens';
 
 const BUILT: Record<string, () => JSX.Element> = {
   '/': CommandCenter, '/trends': LtrTrends, '/regions': RegionalDrilldown, '/detractors': Detractors, '/attributes': Attributes,
   '/voc': VocThemes, '/insights': Insights, '/review': ReviewQueue, '/ask': Ask, '/slide': LtrSlide, '/subscriptions': Subscriptions, '/pulse': DailyPulse,
-  '/data': DataManager, '/settings': Settings,
+  '/hub': VocHub, '/data': DataManager, '/settings': Settings,
 };
 
 const router = createHashRouter([

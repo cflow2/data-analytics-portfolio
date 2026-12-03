@@ -220,6 +220,21 @@ These exports are recognised and refused with a plain message instead of being h
 - Each finding carries the WBR section it belongs in: P&L (cancellations); Pilots & Contact Center (exclusions); Selling stores & Marketing; Training; Fleet & Assets (tools, ladders); Field Support; Technology & Contact Center; Capacity & scheduling; Regional performance; LTR.
 - **Copy for WBR** drafts one line of evidence per section for the deck, covering only sections that have evidence.
 
+## Voice of Customer Hub (executive view)
+
+One page for leaders: the last 4 fiscal weeks (ending the selected week) against the 4 before. Calm layout: white cards on a light gray page, Space Grotesk numbers, and color only for meaning: **blue = better, orange = needs attention, gray = neutral**. Each card's title states the takeaway, and the small gray tag in its corner names the evidence. Filters open in a side panel instead of a bar.
+
+- **Ask your customers:** the same local question engine as the Ask screen (nothing leaves the computer). Shows a short answer, what it's based on, and a link to the full data.
+- **Headline and KPIs:** one sentence (where LTR went, plus the one thing to fix). Four tiles: LTR; subscription satisfaction (Overall subscription, % 9–10); ease of scheduling (% 9–10); responses with a response rate (completed visits from the subscription export). The program has no NPS, CSAT or effort score, so the Hub uses the closest Medallia questions and says which.
+- **What moved LTR (waterfall):** LTR = 100 − points lost to each comment theme, so the change splits exactly into each theme's change in points lost.
+- **Where to act (quadrant):** impact = LTR for members who rated a driver 9–10 minus LTR for those who didn't; performance = % 9–10. Split at the median impact and the average performance. The most urgent "fix first" driver is orange. Needs per-member driver answers in the Medallia Responses export; Medallia Analytics only has weekly totals.
+- **Journey:** Enroll (process before the visit), Schedule (ease of scheduling), Service visit (quality, craftsmanship, professionalism, knowledge), Follow-up (detractors with a documented store follow-up), Renewal (overall subscription and value). The weakest step is flagged as friction. Without per-member answers, the steps use Medallia Analytics' weekly scores (company-wide only).
+- **Regions, Close the loop, In their words:** a region alert needs a drop that's more than chance (two-proportion z ≤ −2, 10+ surveys in both periods). Every 0–8 survey is a case until its follow-up is documented; over 48 hours open is past the SLA. Quotes are the redacted comments, one each from a promoter, a passive and a detractor.
+- **Clicking filters the page:** a waterfall bar, a quadrant dot, a journey step or a comment's theme narrows the page to members who commented on that theme; a region sets the region filter. **Executive / Region / Market** changes the detail: summary; every region with n; the full case queue with stores and more comments.
+- **Alerts:** a region whose LTR, or a theme whose share of detractors, changed more than chance from last week to this week.
+
+Code: `src/analytics/hub.ts` (tested in `hub.test.ts`), `src/pages/VocHub.tsx`.
+
 ## Medallia topics (VOC Themes)
 
 The VOC Themes screen shows Medallia's own topic tags on the HomeCare+ comment for the week, next to the app's themes. Each week, export three files, one each for North, South and West.
