@@ -22,7 +22,7 @@ Your data stays in the browser profile for `file://` pages. Replacing `index.htm
 |---|---|---|
 | **Daily, morning** | Pick today's date; read or copy the 60-second script on the surveys that came in (Monday covers the weekend). | **Daily Pulse** |
 | **Monday** | Upload the LTR Tracker, Medallia Responses export, Analytics report, Customer Commentary, the detractor follow-up file, and a Store→District CSV if stores show as Unmapped. Read each file's validation report. | **Data Manager** |
-| **Tuesday** | 1. Check **Command Center** alerts. 2. Clear the **Review Queue** (low-confidence tags, uncertain redaction; add phrases to the rules as you go). 3. Skim **VOC Themes** and **Detractors**. 4. Open **LTR Slide**: check the validation panel, confirm the six callouts and card text, add the RedVest shout-out, then download the .pptx (or PNG) and the talk track. | Several |
+| **Tuesday** | 1. Check the **Voice of Customer Hub** headline and alerts, then **Command Center** for the week in progress. 2. Clear the **Review Queue** (low-confidence tags, uncertain redaction; add phrases to the rules as you go). 3. Skim **VOC Themes** and **Detractors**. 4. Open **LTR Slide**: check the validation panel, confirm the six callouts and card text, add the RedVest shout-out, then download the .pptx (or PNG) and the talk track. | Several |
 | **Wednesday** | Present the slide (or use **Present** mode). Log every leadership question in **LTR Slide → Leadership questions log**; next week's talk track opens with them, answered from that week's data. | LTR Slide |
 | **After the WBR** | Lock the week on **Data Manager** (read-only) and export a backup. | Data Manager |
 
@@ -222,7 +222,7 @@ These exports are recognised and refused with a plain message instead of being h
 
 ## Voice of Customer Hub (executive view)
 
-One page for leaders: the last 4 fiscal weeks (ending the selected week) against the 4 before. Calm layout: white cards on a light gray page, Space Grotesk numbers, and color only for meaning: **blue = better, orange = needs attention, gray = neutral**. Each card's title states the takeaway, and the small gray tag in its corner names the evidence. Filters open in a side panel instead of a bar.
+**The app opens here** (`#/`; old `#/hub` links redirect; Command Center moved to `#/command`). One page for leaders: the last 4 fiscal weeks (ending the selected week) against the 4 before. Calm layout: white cards on a light gray page, Space Grotesk numbers, and color only for meaning: **blue = better, orange = needs attention, gray = neutral**. Each card's title states the takeaway, and the small gray tag in its corner names the evidence. Filters open in a side panel instead of a bar.
 
 - **Ask your customers:** the same local question engine as the Ask screen (nothing leaves the computer). Shows a short answer, what it's based on, and a link to the full data.
 - **Headline and KPIs:** one sentence (where LTR went, plus the one thing to fix). Four tiles: LTR; subscription satisfaction (Overall subscription, % 9–10); ease of scheduling (% 9–10); responses with a response rate (completed visits from the subscription export). The program has no NPS, CSAT or effort score, so the Hub uses the closest Medallia questions and says which.

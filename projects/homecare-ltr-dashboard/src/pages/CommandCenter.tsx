@@ -60,7 +60,7 @@ function Headline({ fw, suggested, saved }: { fw: number; suggested: string; sav
 interface Alert { id: string; level: 'act' | 'watch'; text: string; to: string }
 
 export function CommandCenter() {
-  const s = SCREENS[0];
+  const s = SCREENS.find((x) => x.path === '/command')!;
   const { data, loading, error } = useWeekData();
   const thresholds = useSettings((x) => x.thresholds);
   const fyStart = useSettings((x) => x.fyStart);

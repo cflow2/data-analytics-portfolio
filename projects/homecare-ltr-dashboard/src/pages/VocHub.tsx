@@ -63,7 +63,7 @@ function Change({ value, unit = 'pts', invert = false, flat = 0.5 }: { value: nu
 }
 
 export function VocHub() {
-  const sc = SCREENS.find((x) => x.path === '/hub')!;
+  const sc = SCREENS.find((x) => x.path === '/')!;
   const { data, loading, error } = useWeekData();
   const thresholds = useSettings((s) => s.thresholds);
   const [, setFilters] = useFilters();

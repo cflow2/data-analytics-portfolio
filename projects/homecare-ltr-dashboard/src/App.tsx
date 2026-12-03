@@ -1,4 +1,4 @@
-import { createHashRouter, RouterProvider } from 'react-router';
+import { createHashRouter, Navigate, RouterProvider } from 'react-router';
 import { AppShell } from '@/components/layout/AppShell';
 import { CommandCenter } from '@/pages/CommandCenter';
 import { DataManager } from '@/pages/DataManager';
@@ -19,9 +19,9 @@ import { VocHub } from '@/pages/VocHub';
 import { SCREENS } from '@/screens';
 
 const BUILT: Record<string, () => JSX.Element> = {
-  '/': CommandCenter, '/trends': LtrTrends, '/regions': RegionalDrilldown, '/detractors': Detractors, '/attributes': Attributes,
+  '/': VocHub, '/command': CommandCenter, '/trends': LtrTrends, '/regions': RegionalDrilldown, '/detractors': Detractors, '/attributes': Attributes,
   '/voc': VocThemes, '/insights': Insights, '/review': ReviewQueue, '/ask': Ask, '/slide': LtrSlide, '/subscriptions': Subscriptions, '/pulse': DailyPulse,
-  '/hub': VocHub, '/data': DataManager, '/settings': Settings,
+  '/data': DataManager, '/settings': Settings,
 };
 
 const router = createHashRouter([
@@ -33,6 +33,8 @@ const router = createHashRouter([
         const C = BUILT[s.path] ?? Placeholder;
         return s.path === '/' ? { index: true, element: <C /> } : { path: s.path.slice(1), element: <C /> };
       }),
+      // The Hub used to live at /hub; keep old links working.
+      { path: 'hub', element: <Navigate to="/" replace /> },
       { path: '*', element: <Placeholder /> },
     ],
   },

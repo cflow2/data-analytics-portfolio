@@ -13,8 +13,8 @@ export interface ScreenDef {
 }
 
 export const SCREENS: ScreenDef[] = [
-  { path: '/hub', title: 'Voice of Customer Hub', subtitle: 'What are members telling us, and what should we do about it?', icon: 'quote', needs: ['Medallia Responses export or LTR_Tracker*.xlsx'], phase: 3, group: 'Report' },
-  { path: '/', title: 'Command Center', subtitle: 'How did HomeCare+ do this week, and what needs my attention?', icon: 'home', needs: ['Medallia Responses export or LTR_Tracker*.xlsx'], phase: 3, group: 'Report' },
+  { path: '/', title: 'Voice of Customer Hub', subtitle: 'What are members telling us, and what should we do about it?', icon: 'quote', needs: ['Medallia Responses export or LTR_Tracker*.xlsx'], phase: 3, group: 'Report' },
+  { path: '/command', title: 'Command Center', subtitle: 'How did HomeCare+ do this week, and what needs my attention?', icon: 'home', needs: ['Medallia Responses export or LTR_Tracker*.xlsx'], phase: 3, group: 'Report' },
   { path: '/trends', title: 'LTR Trends', subtitle: 'Is LTR moving, and is the movement real given n?', icon: 'trend', needs: ['Medallia Responses export or LTR_Tracker*.xlsx'], phase: 3, group: 'Report' },
   { path: '/regions', title: 'Regional Drilldown', subtitle: 'Which regions, districts and stores are pulling LTR down?', icon: 'map', needs: ['Medallia Responses export or LTR_Tracker*.xlsx', 'Store→District mapping CSV (optional)'], phase: 3, group: 'Report' },
   { path: '/detractors', title: 'Detractors (0–8)', subtitle: 'Who scored 0–8, why, and did the store follow up?', icon: 'alert', needs: ['Medallia Responses export or LTR_Tracker*.xlsx', 'Detractor follow-up file (e.g. FW40.xlsx)'], phase: 3, group: 'Report' },

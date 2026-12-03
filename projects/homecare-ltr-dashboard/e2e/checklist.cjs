@@ -32,7 +32,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Single file opens from file://', (await page.title()).includes('HomeCare+'));
   // Empty states: with nothing loaded, every data screen names the files to upload.
   const emptyMissing = [];
-  for (const r of ['/hub', '/', '/trends', '/regions', '/detractors', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
+  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
     await page.goto(url + '#' + r); await page.waitForTimeout(500);
     const body = await main();
     if (!/Go to Data Manager|Upload these files|Nothing is loaded|No data/i.test(body) || /This screen hit a problem/.test(body)) emptyMissing.push(r);
@@ -41,7 +41,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   await page.goto(url + '#/data');
   await page.click('text=Load demo data');
   await page.waitForSelector('text=/Loaded .* demo surveys/');
-  await page.goto(url + '#/?fw=40'); await page.waitForSelector('text=94.7%');
+  await page.goto(url + '#/command?fw=40'); await page.waitForSelector('text=94.7%');
   let t = await main();
   check('FW40 LTR 94.7% n=131', /94\.7%\s*n=131/.test(t));
   check('Detractors 7 of 131, 2 at 0–6', /7\s*of 131/.test(t) && /2 scored 0–6/.test(t));
@@ -72,7 +72,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   await page.waitForTimeout(500);
   const counts2 = await page.locator('section:has-text("What’s loaded") dl').innerText();
   check('Uploading the same files twice does not duplicate records', counts1 === counts2, counts1 === counts2 ? '' : `${counts1.replace(/\n/g, ' ')} → ${counts2.replace(/\n/g, ' ')}`);
-  await page.goto(url + '#/?fw=40'); await page.waitForSelector('text=94.7%');
+  await page.goto(url + '#/command?fw=40'); await page.waitForSelector('text=94.7%');
   t = await main();
   check('Imported files reproduce FW40 (94.7% n=131) with no call KPIs', /94\.7%\s*n=131/.test(t) && !/Customer calls|Cancellations/.test(t));
 
@@ -107,7 +107,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Presentation mode shows no unredacted text and no “Show original”', !leaks.length && !toggles, leaks.join(', '));
 
   // 4b. Division and Associate filters (demo appointment file links surveys to associates)
-  await page.goto(url + '#/?fw=40&div=WEST'); await page.waitForTimeout(700);
+  await page.goto(url + '#/command?fw=40&div=WEST'); await page.waitForTimeout(700);
   const westText = await main();
   const assocOptions = await page.locator('select[aria-label="Associate"], label:has-text("Associate") select').first().locator('option').count().catch(() => 0);
   check('Division filter narrows Command Center; Associate filter lists the demo associates', /Filtered to West/.test(westText) && assocOptions > 2, `associate options ${assocOptions}`);

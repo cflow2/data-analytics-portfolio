@@ -84,11 +84,11 @@ export function AppShell() {
                 <div className="truncate font-display text-sm font-semibold">{screenFor(pathname).title}</div>
                 <div className="truncate text-[11px] text-muted">{week.label}</div>
               </div>
-              {pathname !== '/hub' && <Button variant={filtersOpen ? 'primary' : 'ghost'} className="h-9 px-2 text-xs" aria-expanded={filtersOpen} aria-controls="filters" onClick={() => setFiltersOpen(!filtersOpen)}>Filters</Button>}
+              {pathname !== '/' && <Button variant={filtersOpen ? 'primary' : 'ghost'} className="h-9 px-2 text-xs" aria-expanded={filtersOpen} aria-controls="filters" onClick={() => setFiltersOpen(!filtersOpen)}>Filters</Button>}
             </div>
-            {filtersOpen && pathname !== '/hub' && <div id="filters"><FilterBar /></div>}
+            {filtersOpen && pathname !== '/' && <div id="filters"><FilterBar /></div>}
           </>
-        ) : pathname === '/hub' ? null : <FilterBar />}
+        ) : pathname === '/' ? null : <FilterBar />}
         <main id="main" className={cx('relative flex-1 overflow-y-auto outline-none', presentation ? (phone ? 'px-3 py-3' : 'px-10 py-8') : phone ? 'px-3 py-3' : 'px-6 py-6')} tabIndex={-1}>
           <div className="mx-auto max-w-[1360px]">
             <ErrorBoundary resetKey={pathname}><Outlet /></ErrorBoundary>
