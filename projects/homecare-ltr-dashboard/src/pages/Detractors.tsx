@@ -3,11 +3,11 @@ import type { EChartsOption } from 'echarts';
 import { db } from '@/db/db';
 import { useWeekData } from '@/data/useWeekData';
 import { SCREENS } from '@/screens';
-import { closedLoopText, detractorRows, rootCauseMix, type DetractorRow } from '@/analytics/detractors';
+import { closedLoopText, detractorRows, firstLoggedDate, notLogged, rootCauseMix, trackerPasteRows, type DetractorRow } from '@/analytics/detractors';
 import { DEFAULT_TAXONOMY, themeName } from '@/domain/taxonomy';
 import { storeLabel } from '@/domain/geo';
 import { countsForLtr } from '@/domain/survey';
-import { monthDay, todayISO } from '@/lib/dates';
+import { addDays, monthDay, todayISO } from '@/lib/dates';
 import { copyText } from '@/data/export';
 import { useUi } from '@/state/ui';
 import type { FollowUpStatus, ThemeTag } from '@/domain/types';
@@ -18,7 +18,7 @@ import { KpiCard } from '@/components/ui/KpiCard';
 import { PageGate } from '@/components/ui/PageGate';
 import { Button, Card, PageHeader, Select, cx } from '@/components/ui/primitives';
 import { RedactedText } from '@/components/data/RedactedText';
-import { insightReason } from '@/ingest/followup';
+import { followUpReason } from '@/ingest/followup';
 import { assertUnlocked } from '@/tagging/manual';
 import { SmEmailDrawer } from '@/components/detractors/SmEmailDrawer';
 import { useEmailEdits, useEmailTemplate } from '@/state/emailTemplate';
@@ -51,6 +51,8 @@ export function Detractors() {
   const [fu, setFu] = useState<'all' | FollowUpStatus>('all');
   const [theme, setTheme] = useState<string>('all');
   const [copied, setCopied] = useState(false);
+  const [logRange, setLogRange] = useState<'week' | '4w' | 'since'>('4w');
+  const [pasteCopied, setPasteCopied] = useState<number | null>(null);
   const [emailFor, setEmailFor] = useState<string | null>(null);
   const emailEdits = useEmailEdits();
   const template = useEmailTemplate();
@@ -62,8 +64,12 @@ export function Detractors() {
     // Early next-week signal: dated after this week's Friday. Never counted in this week.
     const next = data.ltr.filter((x) => x.fw === data.week.fw + 1 && x.date > data.week.end && countsForLtr(x));
     const nextRows = detractorRows(next, data.ds.followups, data.ds.tags, data.ds.stores, today);
-    return { rows, mix: rootCauseMix(rows), nextRows, nextN: next.length };
-  }, [data]);
+    // Detractors with no row on the Tracker's Detractors tab yet.
+    const first = firstLoggedDate(data.ds.followups);
+    const range = logRange === 'week' ? [data.week.start, data.week.end] : logRange === '4w' ? [addDays(data.week.start, -21), data.week.end] : [first, null];
+    const unlogged = data.ds.followups.length ? notLogged(data.ltr, data.ds.followups, range[0], range[1]) : [];
+    return { rows, mix: rootCauseMix(rows), nextRows, nextN: next.length, unlogged, first };
+  }, [data, logRange]);
 
   const filtered = useMemo(() => (v?.rows ?? []).filter((r) =>
     (band === 'all' || r.band === band) && (fu === 'all' || r.followUp === fu) && (theme === 'all' || (r.rootCause ?? UNTAGGED) === theme)), [v, band, fu, theme]);
@@ -113,10 +119,21 @@ export function Detractors() {
           {r.rootCauseSource && <div className="mt-0.5 text-[10px] text-muted">{r.rootCauseSource === 'Demo' ? 'Demo tag' : r.rootCauseSource}</div>}
         </div>
       ) },
-    { id: 'fu', header: 'SM follow-up', value: (r) => r.followUp, width: 108,
-      cell: (r) => <span title={r.followUp === 'Missing' && !r.followUpId ? 'Survey not in the follow-up file' : insightReason(r.smInsight)} className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', STATUS_CLS[r.followUp])}>{r.followUp}</span> },
+    { id: 'fu', header: 'SM follow-up', value: (r) => r.followUp, width: 120,
+      exportExtra: [{ header: 'Tracker status', value: (r) => r.trackerStatus ?? '' }],
+      cell: (r) => (
+        <div>
+          <span title={r.followUp === 'Missing' && !r.followUpId ? 'Survey not in the follow-up file' : followUpReason({ trackerStatus: r.trackerStatus, insights: r.smInsight, status: r.followUp })}
+            className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', STATUS_CLS[r.followUp])}>{r.followUp}</span>
+          {r.trackerStatus && <div className="mt-0.5 text-[10px] text-muted">{r.trackerStatus}</div>}
+        </div>
+      ) },
+    ...(v.rows.some((r) => r.smRootCause) ? [{ id: 'smRoot', header: 'Store-confirmed cause', value: (r: DetractorRow) => r.smRootCause ?? '', width: 150,
+      cell: (r: DetractorRow) => (r.smRootCause ? <span className="text-xs">{r.smRootCause}</span> : <span className="text-xs text-muted">—</span>) } as Col<DetractorRow>] : []),
     { id: 'insight', header: 'SM insight (redacted)', value: (r) => r.smInsight, sortable: false, width: '18%',
       cell: (r) => (r.followUpId && r.smInsight ? <RedactedText recordId={r.followUpId} field="insights" text={r.smInsight} className="text-xs" /> : <span className="text-xs text-muted">—</span>) },
+    ...(v.rows.some((r) => r.dueDate) ? [{ id: 'due', header: 'Due', value: (r: DetractorRow) => r.dueDate ?? '', width: 64,
+      cell: (r: DetractorRow) => (r.dueDate ? <span className={cx('whitespace-nowrap', r.overdue && 'font-medium text-surveys')}>{monthDay(r.dueDate)}</span> : <span className="text-muted">—</span>) } as Col<DetractorRow>] : []),
     { id: 'days', header: 'Days', value: (r) => r.daysSince, align: 'right', width: 56,
       cell: (r) => <span className={cx(r.overdue && 'font-medium text-surveys')}>{r.daysSince}{r.overdue && <span className="sr-only"> overdue</span>}</span> },
   ];
@@ -188,6 +205,42 @@ export function Detractors() {
               }
             />
           </Card>
+
+          {data.ds.followups.length > 0 && (
+            <Card title="Not on the Tracker's Detractors tab yet" actions={
+              <div className="flex items-end gap-2">
+                <Select label="Surveys from" value={logRange} onChange={setLogRange} options={[
+                  { value: 'week', label: `FW${data.week.fw}` },
+                  { value: '4w', label: `FW${Math.max(1, data.week.fw - 3)}–FW${data.week.fw}` },
+                  { value: 'since', label: v.first ? `Since ${monthDay(v.first)} (first logged)` : 'All loaded' },
+                ]} />
+                {!presentation && v.unlogged.length > 0 && (
+                  <Button variant="secondary" onClick={async () => {
+                    const originals = await db.originals.bulkGet(v.unlogged.map((x) => [x.id, 'comment'] as [string, string]));
+                    const byId = new Map(originals.filter((o): o is NonNullable<typeof o> => !!o).map((o) => [o.recordId, o.text]));
+                    await copyText(trackerPasteRows(v.unlogged, (x) => byId.get(x.id) ?? x.comment));
+                    setPasteCopied(v.unlogged.length); setTimeout(() => setPasteCopied(null), 2500);
+                  }}>{pasteCopied !== null ? `Copied ${pasteCopied} row${pasteCopied === 1 ? '' : 's'}` : 'Copy rows for the Tracker'}</Button>
+                )}
+              </div>
+            }>
+              {v.unlogged.length === 0 ? <p className="text-sm text-muted">Every 0–8 survey in this range has a row on the Tracker's Detractors tab.</p> : (
+                <>
+                  <p className="mb-2 text-sm"><strong className="text-surveys">{v.unlogged.length}</strong> detractor{v.unlogged.length === 1 ? '' : 's'} (0–8) in the loaded surveys have no row on the Detractors tab.</p>
+                  <ul className="max-h-60 space-y-1 overflow-auto text-sm tnum">
+                    {v.unlogged.map((x) => (
+                      <li key={x.id} className="flex flex-wrap items-center gap-x-3">
+                        <span className="whitespace-nowrap">{monthDay(x.date)}</span><span className="font-medium">{lbl(x.storeNo)}</span>
+                        <span>score <strong className={cx(x.ltr !== null && x.ltr <= 6 && 'text-surveys')}>{x.ltr}</strong></span>
+                        <span className="text-muted">Survey {x.id}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {!presentation && <p className="mt-2 text-xs text-muted">The copied rows follow the Detractors tab's first five columns (LL, Store, Score, Comment, Survey ID), with the customer's exact comment. Click column A of the first empty row on the Detractors tab and paste; the other columns fill in from formulas.</p>}
+                </>
+              )}
+            </Card>
+          )}
 
           <Card title="Closed-loop tracker" actions={!presentation && (
             <Button variant="secondary" onClick={async () => { await copyText(closedLoopText(v.rows, lbl)); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? 'Copied' : 'Copy list for stores'}</Button>

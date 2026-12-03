@@ -17,7 +17,7 @@ import {
 } from './normalize';
 import { ATTR_FIELDS, ATTR_FIELD_KEYS, SPEC_BY_KIND, detectCandidates, matchFields, type Candidate } from './specs';
 import { redact, knownNamesRule, type RedactionRule } from './redact';
-import { classifyInsight } from './followup';
+import { followUpStatus } from './followup';
 import type { BuildResult, MedalliaRange, ParsedFile, ParseRequest, TopicMeta, ValidationReport } from './types';
 
 export interface Sheet { name: string; rows: unknown[][] }
@@ -226,6 +226,7 @@ function buildFollowups(baseCtx: Ctx, rows: unknown[][], map: Record<string, num
   const ctx: Ctx = known ? { ...baseCtx, rules: [...baseCtx.rules, known] } : baseCtx;
   const r = ctx.report;
   const seen = new Set<string>();
+  const seenSurvey = new Set<string>();
   let fqMismatch = 0, fpMismatch = 0;
   const fqExample: string[] = [];
   for (const row of rows) {
@@ -242,16 +243,27 @@ function buildFollowups(baseCtx: Ctx, rows: unknown[][], map: Record<string, num
     if (fp !== null && fp !== fiscalMonth(dw.fw)) fpMismatch++;
     const id = `fu-${hashString(`${dw.date}|${storeNo}|${score}|${textKey(rawComment)}`)}`;
     if (seen.has(id)) { drop(r, 'Duplicate row'); continue; }
+    const surveyId = cellText(get(row, map, 'surveyId')).replace(/\.0+$/, '');
+    if (surveyId && seenSurvey.has(surveyId)) { drop(r, 'Duplicate survey ID'); continue; }
     seen.add(id);
+    if (surveyId) seenSurvey.add(surveyId);
     const c = doRedact(ctx, id, 'comment', rawComment);
     const i = doRedact(ctx, id, 'insights', rawInsights);
     const givenFw = parseNumber(get(row, map, 'fw'));
     if (givenFw !== null && givenFw !== dw.fw) r.fwMismatches = (r.fwMismatches ?? 0) + 1;
     const rec: FollowUpRecord = {
       id, date: dw.date, fw: dw.fw, score, comment: c.text, storeNo, sm: cellText(get(row, map, 'sm')),
-      insights: i.text, region: normalizeRegion(get(row, map, 'region')), status: classifyInsight(rawInsights),
+      insights: i.text, region: normalizeRegion(get(row, map, 'region')), status: 'Missing',
       sourceFile: ctx.fileName,
     };
+    const trackerStatus = cellText(get(row, map, 'trackerStatus'));
+    if (trackerStatus) rec.trackerStatus = trackerStatus;
+    rec.status = followUpStatus(trackerStatus, rawInsights);
+    const smRootCause = cellText(get(row, map, 'smRootCause'));
+    if (smRootCause) rec.smRootCause = smRootCause;
+    const due = parseDateCell(get(row, map, 'dueDate'));
+    if (due) rec.dueDate = due;
+    if (surveyId) { rec.surveyId = surveyId; rec.surveyIdFrom = 'file'; }
     if (c.uncertain || i.uncertain) rec.redactionUncertain = true;
     trackDate(r, dw.date, dw.fw);
     r.rowsKept++;

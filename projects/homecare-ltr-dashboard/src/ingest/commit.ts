@@ -1,4 +1,5 @@
 /** Writes parsed records into IndexedDB: dedupes, merges sources, honours locked weeks, cross-checks follow-ups. */
+import type { ISODate } from '@/lib/dates';
 import { db as defaultDb, type HomeCareDB } from '@/db/db';
 import { countsForLtr, isTrackerRecord } from '@/domain/survey';
 import type { FollowUpRecord, OriginalText, StoreRecord, SurveyRecord } from '@/domain/types';
@@ -48,15 +49,45 @@ export async function followupCheck(fw: number, database: HomeCareDB = defaultDb
   };
 }
 
-/** Link follow-up rows to Tracker surveys: same week + store + score, preferring the same date. */
-function linkFollowups(fus: FollowUpRecord[], surveys: SurveyRecord[]) {
-  const dets = surveys.filter((s) => countsForLtr(s) && s.ltr !== null && s.ltr < 9);
+export interface LinkStats {
+  /** linked by the file's Survey ID column */
+  byId: number;
+  /** linked by week + store + score (+ date) */
+  byMatch: number;
+  /** Survey ID not among the loaded surveys and no store/score match: kept, links when that survey loads */
+  idNotLoaded: number;
+  /** the Survey ID's survey has a different store or score than the follow-up row (likely a typo in the row) */
+  disagreements: { surveyId: string; date: ISODate; rowStore: string; rowScore: number | null; surveyStore: string; surveyScore: number | null }[];
+}
+
+/**
+ * Link follow-up rows to surveys.
+ *  1. A Survey ID from the file wins when that survey is loaded (any week). Store/score differences are reported.
+ *  2. Otherwise: same week + store + score, preferring the same date.
+ *  3. A Survey ID that matches nothing loaded is kept, so the row links when that survey arrives.
+ */
+export function linkFollowups(fus: FollowUpRecord[], weekSurveys: SurveyRecord[], byId: Map<string, SurveyRecord>): LinkStats {
+  const stats: LinkStats = { byId: 0, byMatch: 0, idNotLoaded: 0, disagreements: [] };
+  const dets = weekSurveys.filter((s) => countsForLtr(s) && s.ltr !== null && s.ltr < 9);
   const taken = new Set<string>();
+  const pending: FollowUpRecord[] = [];
   for (const f of fus) {
+    const fileId = f.surveyIdFrom === 'file' ? f.surveyId : undefined;
+    const s = fileId ? byId.get(fileId) : undefined;
+    if (fileId && s && !taken.has(fileId)) {
+      taken.add(fileId); stats.byId++;
+      if (s.storeNo !== f.storeNo || s.ltr !== f.score) {
+        stats.disagreements.push({ surveyId: fileId, date: f.date, rowStore: f.storeNo, rowScore: f.score, surveyStore: s.storeNo, surveyScore: s.ltr });
+      }
+    } else pending.push(f);
+  }
+  for (const f of pending) {
     const pool = dets.filter((d) => d.fw === f.fw && d.storeNo === f.storeNo && d.ltr === f.score && !taken.has(d.id));
     const hit = pool.find((d) => d.date === f.date) ?? (pool.length === 1 ? pool[0] : undefined);
-    if (hit) { f.surveyId = hit.id; taken.add(hit.id); }
+    if (hit) { f.surveyId = hit.id; f.surveyIdFrom = 'match'; taken.add(hit.id); stats.byMatch++; }
+    else if (f.surveyIdFrom === 'file') stats.idNotLoaded++;
   }
+  return stats;
 }
 
 export interface CommitOptions {
@@ -179,7 +210,18 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
     if (b.followups.length) {
       const fus = notLocked(b.followups);
       const fws = [...new Set(fus.map((f) => f.fw))];
-      linkFollowups(fus, await database.surveys.where('fw').anyOf(fws).toArray());
+      const fileIds = [...new Set(fus.filter((f) => f.surveyIdFrom === 'file').map((f) => f.surveyId!))];
+      const loaded = (await database.surveys.bulkGet(fileIds)).filter((x): x is SurveyRecord => !!x);
+      const stats = linkFollowups(fus, await database.surveys.where('fw').anyOf(fws).toArray(), new Map(loaded.map((x) => [x.id, x])));
+      report.info ??= [];
+      if (fileIds.length) {
+        report.info.push(`Follow-ups linked to surveys: ${stats.byId} by Survey ID, ${stats.byMatch} by week, store and score.`
+          + (stats.idNotLoaded ? ` ${stats.idNotLoaded} Survey ID(s) are not among the loaded surveys yet; they link when that survey is loaded.` : ''));
+      }
+      if (stats.disagreements.length) {
+        const ex = stats.disagreements.slice(0, 5).map((d) => `survey ${d.surveyId} (${d.date}): row says store ${d.rowStore} score ${d.rowScore ?? '—'}, survey has store ${d.surveyStore} score ${d.surveyScore ?? '—'}`);
+        report.warnings.push(`${stats.disagreements.length} follow-up row(s) disagree with their survey on store or score; the survey's values are used. ${ex.join('; ')}.`);
+      }
       const existing = await database.followups.bulkGet(fus.map((f) => f.id));
       if (b.kind === 'followup') report.alreadyLoaded = existing.filter(Boolean).length;
       await database.followups.bulkPut(fus);

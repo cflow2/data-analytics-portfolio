@@ -105,6 +105,11 @@ export const SPECS: KindSpec[] = [
       { key: 'fw', label: 'FW', required: false, aliases: ['fw', 'fw #'] },
       { key: 'fq', label: 'FQ', required: false, aliases: ['fq'] },
       { key: 'fp', label: 'FP', required: false, aliases: ['fp'] },
+      // Columns added to the Tracker's Detractors tab (12/2026). All optional: older follow-up files still load.
+      { key: 'surveyId', label: 'Survey ID', required: false, aliases: ['survey id', 'surveyid', 'survey #', 'survey number'] },
+      { key: 'trackerStatus', label: 'Status', required: false, aliases: ['status', 'follow-up status', 'follow up status'] },
+      { key: 'smRootCause', label: 'Root Cause', required: false, aliases: ['root cause', 'sm root cause'] },
+      { key: 'dueDate', label: 'Follow-up Due', required: false, aliases: ['follow-up due', 'follow up due', 'due date', 'due'] },
     ],
   },
   {

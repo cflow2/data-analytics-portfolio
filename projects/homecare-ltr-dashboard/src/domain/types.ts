@@ -127,6 +127,14 @@ export interface FollowUpRecord {
   insights: string;
   region: string;
   status: FollowUpStatus;
+  /** How surveyId was set: read from the file's Survey ID column, or matched by week + store + score (+ date). */
+  surveyIdFrom?: 'file' | 'match';
+  /** The Tracker's Status dropdown (e.g. "SM Contacted Customer"), as typed. */
+  trackerStatus?: string;
+  /** The Tracker's Root Cause dropdown: the cause the store confirmed, as typed. */
+  smRootCause?: string;
+  /** The Tracker's Follow-up Due date. */
+  dueDate?: ISODate;
   sourceFile: string;
   redactionUncertain?: boolean;
   demo?: boolean;

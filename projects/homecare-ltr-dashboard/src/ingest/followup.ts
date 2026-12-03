@@ -39,3 +39,39 @@ export function insightReason(text: string): string {
   if (INTENT.test(text)) { INTENT.lastIndex = 0; return 'Plan or request to contact — no completed contact described'; }
   return 'Internal review or note — no member contact described';
 }
+
+/**
+ * The Tracker's Status dropdown, read as a follow-up status.
+ *  - "Resolved", "SM Contacted Customer", or any status that says the member was reached → Documented
+ *  - "Emailed SM…", "Pending SM Response", "Follow-up Sent", "Unable to Reach…" → Email only (activity, but no completed contact)
+ *  - blank or a status we don't recognise → null (the Insights note decides)
+ */
+export function statusFromTracker(status: string | undefined): FollowUpStatus | null {
+  const t = (status ?? '').trim();
+  if (!t) return null;
+  if (/unable to reach|no answer|not reached|couldn'?t reach|could not reach/i.test(t)) return 'Email only';
+  if (/resolved|contacted (?:the )?(?:customer|member)|spoke|reached/i.test(t)) return 'Documented';
+  if (/e-?mail|pending|follow-?up sent|sent|waiting|awaiting|open/i.test(t)) return 'Email only';
+  return null;
+}
+
+const RANK: Record<FollowUpStatus, number> = { Missing: 0, 'Email only': 1, Documented: 2 };
+
+/**
+ * Status for a follow-up row: the Tracker's Status dropdown and the Insights note, whichever shows more progress.
+ * A Status of "Resolved" counts even when Insights is short; an Insights note that describes contact counts even when
+ * the Status was not updated.
+ */
+export function followUpStatus(trackerStatus: string | undefined, insights: string): FollowUpStatus {
+  const fromInsight = classifyInsight(insights);
+  const fromStatus = statusFromTracker(trackerStatus);
+  return fromStatus && RANK[fromStatus] > RANK[fromInsight] ? fromStatus : fromInsight;
+}
+
+/** Tooltip for a follow-up: why it has its status. */
+export function followUpReason(fu: { trackerStatus?: string; insights: string; status: FollowUpStatus }): string {
+  const fromStatus = statusFromTracker(fu.trackerStatus);
+  if (fromStatus && fromStatus === fu.status && RANK[fromStatus] > RANK[classifyInsight(fu.insights)]) return `Tracker Status: ${fu.trackerStatus}`;
+  const why = insightReason(fu.insights);
+  return fu.trackerStatus ? `${why} · Tracker Status: ${fu.trackerStatus}` : why;
+}

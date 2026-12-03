@@ -20,8 +20,14 @@ export interface DetractorRow {
   followUp: FollowUpStatus;
   followUpId?: string;
   smInsight: string;
+  /** the Tracker's Status dropdown, as typed */
+  trackerStatus?: string;
+  /** the root cause the store confirmed on the Tracker (Root Cause column) */
+  smRootCause?: string;
+  /** the Tracker's Follow-up Due date */
+  dueDate?: ISODate;
   daysSince: number;
-  /** no documented SM contact 48+ hours after the survey */
+  /** no documented SM contact: past the Follow-up Due date when the Tracker has one, else 48+ hours after the survey */
   overdue: boolean;
 }
 
@@ -41,7 +47,8 @@ export function detractorRows(
         id: s.id, date: s.date, fw: s.fw, storeNo: s.storeNo, region: s.region, district: districtFor(s.storeNo, stores), associate: s.associate,
         score: s.ltr!, band: detractorBand(s.ltr!)!, comment: s.comment, rootCause: tag?.primary ?? null, rootCauseSource: tag?.source,
         followUp, followUpId: fu?.id, smInsight: fu?.insights ?? '', daysSince,
-        overdue: followUp !== 'Documented' && diffDays(today, addDays(s.date, 2)) >= 0,
+        trackerStatus: fu?.trackerStatus, smRootCause: fu?.smRootCause, dueDate: fu?.dueDate,
+        overdue: followUp !== 'Documented' && (fu?.dueDate ? today > fu.dueDate : diffDays(today, addDays(s.date, 2)) >= 0),
       };
     })
     .sort((a, b) => a.score - b.score || a.date.localeCompare(b.date));
@@ -65,4 +72,35 @@ export function closedLoopText(rows: DetractorRow[], label: (storeNo: string) =>
     for (const r of rs) lines.push(`  • Survey ${r.id} · ${r.date} · score ${r.score} · follow-up: ${r.followUp} · ${r.daysSince} days ago`);
   }
   return lines.join('\n');
+}
+
+/** 0–8 surveys with no row on the Tracker's Detractors tab (no follow-up linked to them), newest first. */
+export function notLogged(surveys: SurveyRecord[], followups: FollowUpRecord[], since: ISODate | null, until: ISODate | null = null): SurveyRecord[] {
+  const linked = new Set(followups.filter((f) => f.surveyId).map((f) => f.surveyId!));
+  return surveys
+    .filter((s) => s.ltr !== null && s.ltr < 9 && !linked.has(s.id) && (!since || s.date >= since) && (!until || s.date <= until))
+    .sort((a, b) => b.date.localeCompare(a.date) || a.storeNo.localeCompare(b.storeNo));
+}
+
+/** Earliest survey date on the Tracker's Detractors tab: where logging started. */
+export function firstLoggedDate(followups: FollowUpRecord[]): ISODate | null {
+  return followups.reduce<ISODate | null>((m, f) => (!m || f.date < m ? f.date : m), null);
+}
+
+const usDate = (d: ISODate) => { const [y, m, day] = d.split('-'); return `${Number(m)}/${Number(day)}/${y}`; };
+const oneLine = (t: string) => t.replace(/[\t\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+
+/**
+ * Tab-separated rows for the Tracker's Detractors tab, in its column order:
+ * LL · Store · Score · Comment · Survey ID (columns A–E). No header row: paste into the first empty row.
+ * `commentFor` returns the comment to use (the customer's original words when available).
+ */
+export function trackerPasteRows(rows: SurveyRecord[], commentFor: (s: SurveyRecord) => string): string {
+  return rows.map((s) => [
+    usDate(s.date),
+    /^\d+$/.test(s.storeNo) ? String(Number(s.storeNo)) : s.storeNo,
+    s.ltr ?? '',
+    oneLine(commentFor(s)),
+    /^\d+$/.test(s.id) ? s.id : '',
+  ].join('\t')).join('\n');
 }
