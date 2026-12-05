@@ -9,7 +9,7 @@ import { REGIONS } from '@/domain/geo';
 import { divisionOf } from '@/config/regions';
 import { ATTRIBUTES } from '@/domain/attributes';
 import type {
-  AppointmentRecord, AttributeKey, FollowUpRecord, LeadershipQuestion, MedalliaTopic, Sentiment, SubscriptionSnapshot, SubscriptionWeek,
+  AppointmentRecord, AttributeKey, FollowUpRecord, LeadRecord, LeadershipQuestion, MedalliaTopic, Sentiment, SubscriptionSnapshot, SubscriptionWeek,
   StoreRecord, SurveyRecord, ThemeTag, WeekMeta,
 } from '@/domain/types';
 
@@ -27,6 +27,8 @@ export interface DemoData {
   subscriptionSnapshots: SubscriptionSnapshot[];
   /** Medallia Text Analytics top/bottom topics for FW40, one export per division */
   medalliaTopics: MedalliaTopic[];
+  /** leads export: product leads from completed visits, by Lead Create Date */
+  leads: LeadRecord[];
   tags: ThemeTag[];
   weeks: WeekMeta[];
   questions: LeadershipQuestion[];
@@ -384,7 +386,26 @@ export function generateDemoData(seed = 4040): DemoData {
 
   const { subscriptionWeeks, subscriptionSnapshots } = demoSubscriptions(seed + 11, stores, surveys);
   const medalliaTopics = demoMedalliaTopics(seed + 17, surveys);
-  return { stores, surveys, followups, tags, weeks, questions, appointments, subscriptionWeeks, subscriptionSnapshots, medalliaTopics };
+  // Leads (made-up): about 1 in 9 completed visits creates a product lead, mostly HVAC and water heaters; about 1 in 6 converts.
+  const lrng = new Rng(seed + 23);
+  const CATS: [string, string, number][] = [['HVAC', 'Repair', 33], ['Water Heaters', 'Water Heaters', 24], ['Water Treatment', 'Water Treatment', 9], ['Fencing', 'Fencing', 5], ['Roofing', 'Roofing', 4], ['Gutters', 'Gutters', 3]];
+  const pickCat = () => { let r = lrng.int(1, CATS.reduce((a, c) => a + c[2], 0)); for (const c of CATS) { r -= c[2]; if (r <= 0) return c; } return CATS[0]; };
+  const DEMO_END = '2026-11-08';
+  const leads: LeadRecord[] = appointments.filter((a) => a.status === 'COMPLETE' && a.date && a.date <= DEMO_END && lrng.chance(0.11)).map((a, i) => {
+    const [category, subCategory] = pickCat();
+    const st = stores.find((x) => x.storeNo === a.storeNo);
+    const converted = lrng.chance(0.17);
+    const convertedDate = addDays(a.date!, lrng.int(4, 20));
+    const l: LeadRecord = {
+      id: `DEMO-L-${String(i).padStart(4, '0')}`, date: a.date!, fw: a.fw!, apptDate: a.date, storeNo: a.storeNo!, storeName: st?.name ?? '', region: st?.region ?? '', district: st?.district ?? '',
+      associateId: `DEMO-${a.associate.length}`, appointmentId: a.id, jobId: a.jobId ?? '', apptType: lrng.chance(0.25) ? 'ASSESSMENT' : 'REGULAR', category, subCategory,
+      converted: converted && convertedDate <= DEMO_END, sales: converted && convertedDate <= DEMO_END ? lrng.int(9, 120) * 100 : 0,
+      eligibility: lrng.chance(0.3) ? 'Eligible' : 'Ineligible', contestEligible: '', sourceFile: DEMO_SOURCE, demo: true,
+    };
+    if (l.converted) l.convertedDate = convertedDate;
+    return l;
+  });
+  return { stores, surveys, followups, tags, weeks, questions, appointments, subscriptionWeeks, subscriptionSnapshots, medalliaTopics, leads };
 }
 
 // ───────────────────────────── Medallia topics ─────────────────────────────

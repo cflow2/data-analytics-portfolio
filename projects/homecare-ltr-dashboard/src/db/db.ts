@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
-  SurveyRecord, AppointmentRecord, FollowUpRecord, SubscriptionWeek, SubscriptionDay, SubscriptionSnapshot, AttributeWeekly, StoreRecord, ThemeTag, OriginalText,
+  SurveyRecord, AppointmentRecord, FollowUpRecord, SubscriptionWeek, SubscriptionDay, SubscriptionSnapshot, LeadRecord, AttributeWeekly, StoreRecord, ThemeTag, OriginalText,
   ImportedFile, WeekMeta, LeadershipQuestion, KV, MedalliaTopic,
 } from '@/domain/types';
 
@@ -15,6 +15,8 @@ export class HomeCareDB extends Dexie {
   subscriptionSnapshots!: EntityTable<SubscriptionSnapshot, 'id'>;
   /** subscriptions sold by store and business day (raw transaction export) */
   subscriptionDays!: EntityTable<SubscriptionDay, 'id'>;
+  /** product leads created on visits (HomeCare+ leads export) */
+  leads!: EntityTable<LeadRecord, 'id'>;
   attributeWeekly!: EntityTable<AttributeWeekly, 'id'>;
   /** Medallia Text Analytics topics by fiscal week and division (comparison only) */
   medalliaTopics!: EntityTable<MedalliaTopic, 'id'>;
@@ -63,13 +65,15 @@ export class HomeCareDB extends Dexie {
     this.version(5).stores({ medalliaTopics: 'id, fw, division' });
     // v6: daily subscription sales from the raw transaction export
     this.version(6).stores({ subscriptionDays: 'id, date, fw, storeNo' });
+    // v7: product leads by day
+    this.version(7).stores({ leads: 'id, date, fw, storeNo' });
   }
 }
 
 export const db = new HomeCareDB();
 
 export const DATA_TABLES = [
-  'surveys', 'appointments', 'subscriptionWeeks', 'subscriptionSnapshots', 'subscriptionDays', 'medalliaTopics', 'followups', 'attributeWeekly', 'stores', 'tags', 'originals', 'files',
+  'surveys', 'appointments', 'subscriptionWeeks', 'subscriptionSnapshots', 'subscriptionDays', 'leads', 'medalliaTopics', 'followups', 'attributeWeekly', 'stores', 'tags', 'originals', 'files',
   'weeks', 'questions', 'kv',
 ] as const;
 export type DataTable = (typeof DATA_TABLES)[number];

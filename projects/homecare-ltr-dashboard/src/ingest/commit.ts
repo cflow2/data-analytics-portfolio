@@ -229,6 +229,12 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
     report.unmappedStores = (await database.stores.toArray()).filter((s) => !s.district).map((s) => s.storeNo).sort();
   }
 
+  if (b.leads?.length) {
+    // The leads export is year to date: it replaces the stored (non-demo) leads.
+    await database.leads.filter((l) => !l.demo).delete();
+    await database.leads.bulkPut(b.leads);
+    if (b.leadsThrough) await database.kv.put({ key: 'leadsThrough', value: b.leadsThrough });
+  }
   if (b.kind === 'transactions' && b.subscriptionWeeks?.length) {
     // Raw transactions: sales by day, plus weekly sales merged into the store-weeks. Appointment counts and
     // store geography from the subscription export are kept; only the sales fields are updated.

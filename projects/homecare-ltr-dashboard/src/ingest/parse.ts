@@ -9,7 +9,7 @@ import { expectedScore100 } from '@/lib/ltr';
 import { normalizeRegion, normalizeStoreNo, parseStoreName } from '@/domain/geo';
 import { ATTRIBUTES } from '@/domain/attributes';
 import type {
-  AppointmentRecord, AttributeKey, AttributeWeekly, FollowUpRecord, MedalliaTopic, SubscriptionDay, SubscriptionSnapshot, SubscriptionWeek, OriginalText, StoreRecord, SurveyRecord, SurveySource,
+  AppointmentRecord, AttributeKey, AttributeWeekly, FollowUpRecord, LeadRecord, MedalliaTopic, SubscriptionDay, SubscriptionSnapshot, SubscriptionWeek, OriginalText, StoreRecord, SurveyRecord, SurveySource,
 } from '@/domain/types';
 import { addDays, diffDays, monthDay, todayISO, weekday, type ISODate } from '@/lib/dates';
 import {
@@ -313,6 +313,52 @@ function buildSubscriptions(ctx: Ctx, rows: unknown[][], map: Record<string, num
   const neg = weeks.filter((w) => w.subs < 0).length;
   if (neg) r.info!.push(`${neg} store-week(s) have negative net subscriptions (cancellations/refunds exceeded sales).`);
   return { weeks, snapshot };
+}
+
+/** HomeCare+ leads export → one record per lead, dated by Lead Create Date. */
+function buildLeads(ctx: Ctx, rows: unknown[][], map: Record<string, number>): LeadRecord[] {
+  const r = ctx.report;
+  const out: LeadRecord[] = [];
+  const ids = new Map<string, number>();
+  let converted = 0, sales = 0;
+  for (const row of rows) {
+    if (rowIsBlank(row)) continue;
+    const date = parseDateCell(get(row, map, 'leadDate'));
+    if (!date && /applied filters/i.test(row.map((c) => cellText(c)).join(' '))) continue; // Looker filter note
+    r.rowsRead++;
+    if (!date) { drop(r, 'No lead create date'); continue; }
+    const fw = fiscalWeekInYear(date, ctx.fyStart);
+    if (fw === null) { drop(r, 'Lead date outside this fiscal year'); continue; }
+    const storeNo = normalizeStoreNo(get(row, map, 'storeNo'));
+    if (!storeNo) { drop(r, 'No store'); continue; }
+    const category = cellText(get(row, map, 'category'));
+    const subCategory = cellText(get(row, map, 'subCategory'));
+    const appointmentId = normalizeApptId(get(row, map, 'apptId'));
+    // One appointment can carry several leads; a repeated row is kept and numbered, so counts match the export.
+    const base = `lead-${hashString(`${appointmentId}|${date}|${storeNo}|${category}|${subCategory}`)}`;
+    const k = (ids.get(base) ?? 0) + 1; ids.set(base, k);
+    const isConv = (parseNumber(get(row, map, 'converted')) ?? 0) > 0;
+    const amt = parseNumber(get(row, map, 'sales')) ?? 0;
+    const rec: LeadRecord = {
+      id: k > 1 ? `${base}-${k}` : base, date, fw, storeNo, storeName: cellText(get(row, map, 'storeName')),
+      region: normalizeRegion(get(row, map, 'region')), district: cellText(get(row, map, 'district')).replace(/\.0+$/, ''),
+      associateId: cellText(get(row, map, 'associateId')).replace(/\.0+$/, ''), appointmentId, jobId: cellText(get(row, map, 'jobId')),
+      apptType: cellText(get(row, map, 'apptType')).toUpperCase(), category, subCategory, converted: isConv, sales: amt,
+      eligibility: cellText(get(row, map, 'eligibility')), contestEligible: cellText(get(row, map, 'contest')), sourceFile: ctx.fileName,
+    };
+    const ad = parseDateCell(get(row, map, 'apptDate')); if (ad) rec.apptDate = ad;
+    const cd = parseDateCell(get(row, map, 'convertedDate')); if (cd) rec.convertedDate = cd;
+    if (isConv) { converted++; sales += amt; }
+    trackDate(r, date, fw);
+    r.rowsKept++;
+    out.push(rec);
+  }
+  if (out.length) {
+    const f = (n: number) => n.toLocaleString('en-US');
+    const last = out.reduce((m, l) => (l.date > m ? l.date : m), out[0].date);
+    (r.info ??= []).push(`${f(out.length)} lead(s) from ${f(new Set(out.map((l) => l.storeNo)).size)} stores; ${f(converted)} converted (${Math.round((100 * converted) / out.length)}%) for $${f(Math.round(sales))} in sales. Latest lead date ${last}. Each upload replaces the stored leads (the export is year to date).`);
+  }
+  return out;
 }
 
 /** How many recent days get a daily snapshot (enough for “yesterday”, last week's same day and a few weeks of history). */
@@ -777,8 +823,6 @@ export function notUsedReason(sheets: { name: string; rows: unknown[][] }[]): st
       return 'Capacity summary (available vs unavailable slots): not used by the app. It is a company total with no store or week.';
     if (has('scheduled appointments by type'))
       return 'Scheduled appointments by type (a company total): not used. The appointment-level export (HCAppointments) has the detail the app uses.';
-    if (has('lead create date') || has('converted sales', 'sale conversion'))
-      return 'HomeCare+ leads export: not used by the app. Product leads aren’t part of LTR; nothing was imported (it would otherwise be mistaken for a store map).';
     if (has('lead count', 'leads converted'))
       return 'Lead category summary: not used by the app.';
     if (has('stores at risk') || (has('weeks out') && top.includes('utilization')))
@@ -888,6 +932,12 @@ export function parseFile(req: ParseRequest): ParsedFile {
       case 'store-map': result.stores = buildStores(ctx, body, cand.map); break;
       case 'appointments': result.appointments = buildAppointments(ctx, body, cand.map); break;
       case 'subscriptions': { const s = buildSubscriptions(ctx, body, cand.map, req.today ?? todayISO()); result.subscriptionWeeks = s.weeks; result.subscriptionSnapshot = s.snapshot; break; }
+      case 'leads': {
+        result.leads = buildLeads(ctx, body, cand.map);
+        const stamp = exportStamp(req.name);
+        result.leadsThrough = addDays(stamp?.date ?? req.today ?? todayISO(), -1);
+        break;
+      }
       case 'transactions': { const t = buildTransactions(ctx, body, cand.map); result.subscriptionDays = t.days; result.subscriptionSnapshots = t.snapshots; result.subscriptionWeeks = t.weeks; break; }
       case 'medallia-analytics': result.attributeWeekly = buildAnalyticsLong(ctx, body, cand.map); break;
       case 'medallia-topics': {

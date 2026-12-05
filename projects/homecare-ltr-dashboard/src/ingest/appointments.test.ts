@@ -191,7 +191,7 @@ describe('appointment-level export and files the app does not use', () => {
   it('names exports it does not use instead of half-importing them', async () => {
     const { parseFile: pf } = await import('./parse');
     const msg = (name: string, aoa: unknown[][]) => pf(req(name, book(aoa))).error ?? '';
-    expect(msg('HC_Leads.xlsx', [['Appointment Date', 'Lead Create Date', 'Region', 'District', 'Store', 'Store Name', 'Category', 'Sale Conversion', 'Converted Sales'], ['2026-11-21', '2026-11-21', 4, 842, 2312, 'X', 'HVAC', 0, 0]])).toMatch(/leads export: not used/);
+    expect(msg('HC_Leads.xlsx', [['Appointment Date', 'Lead Create Date', 'Region', 'District', 'Store', 'Store Name', 'Category', 'Sale Conversion', 'Converted Sales'], ['2026-11-21', '2026-11-21', 4, 842, 2312, 'X', 'HVAC', 0, 0]])).toBe(''); // leads are imported now (see leads.test.ts)
     expect(msg('HC_Lead_Category.xlsx', [['Category', 'Sub Category', 'Lead Count', 'Leads Converted', 'Conversion Rate %'], ['HVAC', 'Repair', 10, 2, 0.2]])).toMatch(/Lead category summary/);
     expect(msg('cap.xlsx', [['Stores At Risk', 'Utilization', 'Rank'], [489, 1, 1]])).toMatch(/Capacity/);
     expect(msg('data - 2026-11-30T130827.958.xlsx', [['Weeks Out', 2, 4], ['Store', 'Utilization', 'Utilization'], [3617, 0.05, 0.03]])).toMatch(/Capacity/);

@@ -4,6 +4,7 @@ import { useWeekData } from '@/data/useWeekData';
 import { SCREENS } from '@/screens';
 import { averageLine, dailySubs, inGeo, storeIndex, subsLtrInsights, subsPulse, topInstoreStores, weeklySubs, type Comparison } from '@/analytics/subscriptions';
 import { PaceLine } from '@/components/subs/PaceLine';
+import { LeadsSection } from '@/components/subs/LeadsSection';
 import { districtFor } from '@/analytics/ltr';
 import { Chart, useBaseOption } from '@/components/charts/Chart';
 import { useChartTokens } from '@/components/charts/tokens';
@@ -154,6 +155,8 @@ export function Subscriptions() {
         <Card title={`Most in-store subscriptions · ${winLabel}`} actions={<Segmented label="Window" value={win} onChange={setWin} options={[{ value: 'week', label: `FW${v.lastFw}` }, { value: '4', label: '4 weeks' }, { value: 'fytd', label: 'FYTD' }]} />}>
           <DataTable rows={top} columns={cols} getRowId={(x) => x.storeNo} exportName={`In-store_subscriptions_${winLabel.replace(/[^\w-]+/g, '_')}`} maxHeight={420} initialSort={[{ id: 'instore', desc: true }]} empty="No in-store subscriptions in this window." />
         </Card>
+
+        <LeadsSection leads={v.filtered ? data.ds.leads.filter((l) => v.keep(l.storeNo)) : data.ds.leads} appointments={data.ds.appointments} through={data.ds.leadsThrough} />
 
         <Card title="Subscriptions and LTR">
           <div className="space-y-4">
