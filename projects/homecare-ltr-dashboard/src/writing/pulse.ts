@@ -353,7 +353,7 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
   const subs = sec('Subscriptions');
   if (!S) add(subs, 1, 'No subscription export is loaded for this period, so subscriptions aren’t included.');
   else {
-    add(subs, 1, `${S.period ? `${when} we finished with **${n(S.period.subs)} net new subscriptions** (${n(S.period.instore)} in store), bringing` : `The ${whenLower} figure needs the previous day’s export. That brings`} FW${S.fw} to **${n(S.wtd.subs)}** and the fiscal year to **${n(S.fyTotal)}**.`);
+    add(subs, 1, `${S.period ? `${when} we finished with **${n(S.period.subs)} net new subscriptions** (${n(S.period.instore)} in store), bringing` : `The ${whenLower} figure needs the raw transactions export (or the previous day’s subscription export). That brings`} FW${S.fw} to **${n(S.wtd.subs)}** and the fiscal year to **${n(S.fyTotal)}**.`);
     const pc = S.pace;
     if (pc.beaten) add(subs, 1, `We’ve **already passed** FW${pc.priorWeek}’s ${n(pc.priorTotal)}.`);
     else {

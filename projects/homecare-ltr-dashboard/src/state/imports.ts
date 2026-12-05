@@ -104,7 +104,7 @@ export const useImports = create<ImportState>((set, get) => {
     },
     importAll: async () => {
       // Tracker first so other sources can merge into it; store maps last.
-      const order: Candidate['kind'][] = ['tracker', 'medallia-responses', 'commentary', 'medallia-analytics', 'medallia-topics', 'followup', 'appointments', 'subscriptions', 'store-map'];
+      const order: Candidate['kind'][] = ['tracker', 'medallia-responses', 'commentary', 'medallia-analytics', 'medallia-topics', 'followup', 'appointments', 'subscriptions', 'transactions', 'store-map'];
       // A topics export without a division waits for the user to pick one.
       const ready = get().files.filter((f) => f.status === 'ready' && (f.parsed?.candidate?.kind !== 'medallia-topics' || f.topicMeta?.division))
         .sort((a, b) => order.indexOf(a.parsed!.candidate!.kind) - order.indexOf(b.parsed!.candidate!.kind));

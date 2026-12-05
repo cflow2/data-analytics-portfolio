@@ -9,7 +9,7 @@ import { expectedScore100 } from '@/lib/ltr';
 import { normalizeRegion, normalizeStoreNo, parseStoreName } from '@/domain/geo';
 import { ATTRIBUTES } from '@/domain/attributes';
 import type {
-  AppointmentRecord, AttributeKey, AttributeWeekly, FollowUpRecord, MedalliaTopic, SubscriptionSnapshot, SubscriptionWeek, OriginalText, StoreRecord, SurveyRecord, SurveySource,
+  AppointmentRecord, AttributeKey, AttributeWeekly, FollowUpRecord, MedalliaTopic, SubscriptionDay, SubscriptionSnapshot, SubscriptionWeek, OriginalText, StoreRecord, SurveyRecord, SurveySource,
 } from '@/domain/types';
 import { addDays, diffDays, monthDay, todayISO, weekday, type ISODate } from '@/lib/dates';
 import {
@@ -313,6 +313,99 @@ function buildSubscriptions(ctx: Ctx, rows: unknown[][], map: Record<string, num
   const neg = weeks.filter((w) => w.subs < 0).length;
   if (neg) r.info!.push(`${neg} store-week(s) have negative net subscriptions (cancellations/refunds exceeded sales).`);
   return { weeks, snapshot };
+}
+
+/** How many recent days get a daily snapshot (enough for “yesterday”, last week's same day and a few weeks of history). */
+const TX_SNAPSHOT_DAYS = 42;
+
+/**
+ * Raw HomeCare+ transactions → subscriptions sold per store per business day.
+ * BUS_DT is the sales day (it always agrees with the export's Fiscal Week). Returns are −1 rows, so net = sum.
+ * From the days it also builds one snapshot per day (week-to-date by store, plus the full prior week), which is what
+ * the Daily Pulse reads, and store × week totals for the Subscriptions screen.
+ */
+function buildTransactions(ctx: Ctx, rows: unknown[][], map: Record<string, number>): { days: SubscriptionDay[]; snapshots: SubscriptionSnapshot[]; weeks: SubscriptionWeek[] } {
+  const r = ctx.report;
+  const defaultFy = Number(ctx.fyStart.slice(0, 4));
+  const days = new Map<string, SubscriptionDay>();
+  let weekMismatch = 0, skippedItems = 0;
+  for (const row of rows) {
+    if (rowIsBlank(row)) continue;
+    const date = parseDateCell(get(row, map, 'busDate'));
+    if (!date && /applied filters/i.test(row.map((c) => cellText(c)).join(' '))) continue; // Looker filter note
+    r.rowsRead++;
+    const item = cellText(get(row, map, 'item'));
+    if (item && !/home\s*care/i.test(item)) { skippedItems++; drop(r, 'Not a HomeCare+ item'); continue; }
+    if (!date) { drop(r, 'No business date (BUS_DT)'); continue; }
+    const fw = fiscalWeekInYear(date, ctx.fyStart);
+    if (fw === null) { drop(r, 'Business date outside this fiscal year'); continue; }
+    const store = normalizeStoreNo(get(row, map, 'storeNo'));
+    if (!store) { drop(r, 'No store'); continue; }
+    const type = cellText(get(row, map, 'type')).toUpperCase();
+    let n = parseNumber(get(row, map, 'subs'));
+    if (n === null) n = type === 'RETURN' ? -1 : type === 'SALE' ? 1 : null;
+    if (n === null) { drop(r, 'No subscription count'); continue; }
+    const wk = /(\d{1,2})/.exec(cellText(get(row, map, 'week')));
+    if (wk && Number(wk[1]) !== fw) weekMismatch++;
+    const fy = parseNumber(get(row, map, 'fy')) ?? defaultFy;
+    const id = `${date}:${store}`;
+    const d = days.get(id) ?? { id, date, fy, fw, storeNo: store, storeSet: cellText(get(row, map, 'storeSet')), net: 0, sales: 0, returns: 0, instore: 0, revenue: 0, sourceFile: ctx.fileName };
+    d.net += n;
+    if (n > 0) d.sales += n; else d.returns += -n;
+    if (/^store$/i.test(cellText(get(row, map, 'channel')))) d.instore += n;
+    d.revenue = Math.round((d.revenue + (parseNumber(get(row, map, 'revenue')) ?? 0)) * 100) / 100;
+    days.set(id, d);
+    trackDate(r, date, fw);
+    r.rowsKept++;
+  }
+  const all = [...days.values()];
+  if (!all.length) return { days: all, snapshots: [], weeks: [] };
+
+  // store × week totals
+  const wk = new Map<string, SubscriptionWeek>();
+  for (const d of all) {
+    const id = `${d.fy}:${d.fw}:${d.storeNo}`;
+    const w = wk.get(id) ?? {
+      id, fy: d.fy, fw: d.fw, storeNo: d.storeNo, storeName: '', storeSet: d.storeSet, division: '', region: '', district: '',
+      subs: 0, online: 0, instore: 0, revenue: 0, appts: 0, regular: 0, assessments: 0, followUps: 0, exceptions: 0, followUpRequired: 0, sourceFile: ctx.fileName,
+    };
+    w.subs += d.net; w.instore += d.instore; w.online = w.subs - w.instore; w.revenue = Math.round((w.revenue + d.revenue) * 100) / 100;
+    wk.set(id, w);
+  }
+  const weeks = [...wk.values()];
+
+  // one snapshot per day for the most recent days: week-to-date through that day, and the full prior week
+  const dates = [...new Set(all.map((d) => d.date))].sort();
+  const last = dates[dates.length - 1];
+  const byDate = new Map<ISODate, SubscriptionDay[]>();
+  for (const d of all) (byDate.get(d.date) ?? byDate.set(d.date, []).get(d.date)!).push(d);
+  const weekTotals = (fy: number, fw: number) => Object.fromEntries(weeks.filter((w) => w.fy === fy && w.fw === fw && (w.subs || w.instore)).map((w) => [w.storeNo, [w.subs, w.instore] as [number, number]]));
+  const snapshots: SubscriptionSnapshot[] = [];
+  const first = dates[0] > addDays(last, -(TX_SNAPSHOT_DAYS - 1)) ? dates[0] : addDays(last, -(TX_SNAPSHOT_DAYS - 1));
+  let wtd: Record<string, [number, number]> = {};
+  let curFw = -1, curFy = -1;
+  for (let day = weekStart(fiscalWeekInYear(first, ctx.fyStart)!, ctx.fyStart); day <= last; day = addDays(day, 1)) {
+    const fw = fiscalWeekInYear(day, ctx.fyStart);
+    if (fw === null) continue;
+    const fy = byDate.get(day)?.[0]?.fy ?? (curFy > 0 ? curFy : defaultFy);
+    if (fw !== curFw || fy !== curFy) { wtd = {}; curFw = fw; curFy = fy; }
+    for (const d of byDate.get(day) ?? []) {
+      const v = wtd[d.storeNo] ?? [0, 0];
+      wtd[d.storeNo] = [v[0] + d.net, v[1] + d.instore];
+    }
+    if (day < first || day < dates[0]) continue;
+    snapshots.push({ id: `tx:${day}`, through: day, fy, fw, cur: { ...wtd }, prior: weekTotals(fy, fw - 1), sourceFile: ctx.fileName });
+  }
+
+  const tot = (xs: SubscriptionDay[]) => xs.reduce((a, d) => ({ net: a.net + d.net, sales: a.sales + d.sales, returns: a.returns + d.returns }), { net: 0, sales: 0, returns: 0 });
+  const f = (n: number) => n.toLocaleString('en-US');
+  const y = tot(byDate.get(last) ?? []);
+  const all3 = tot(all);
+  (r.info ??= []).push(`${f(all3.sales)} sales and ${f(all3.returns)} returns from ${dates[0]} to ${last} (${f(dates.length)} business days, ${f(new Set(all.map((d) => d.storeNo)).size)} stores): ${f(all3.net)} net subscriptions.`);
+  r.info.push(`${last}: ${f(y.net)} net (${f(y.sales)} sold, ${f(y.returns)} returned). The Daily Pulse now reads each day from this file, so the previous day’s subscription export isn’t needed.`);
+  if (weekMismatch) r.warnings.push(`${f(weekMismatch)} row(s) have a Fiscal Week that doesn’t match their business date; the business date was used.`);
+  if (skippedItems) r.info.push(`${f(skippedItems)} row(s) were for other items and were skipped.`);
+  return { days: all, snapshots, weeks };
 }
 
 const SERVICE_COLS: [string, string][] = [['svc_air', 'Air Filter'], ['svc_dryer', 'Dryer Vent'], ['svc_garage', 'Garage Door'], ['svc_bulb', 'Light Bulb'], ['svc_fridge', 'Refrigerator Filter'], ['svc_smoke', 'Smoke Detector'], ['svc_wh', 'Water Heater']];
@@ -690,8 +783,6 @@ export function notUsedReason(sheets: { name: string; rows: unknown[][] }[]): st
       return 'Lead category summary: not used by the app.';
     if (has('stores at risk') || (has('weeks out') && top.includes('utilization')))
       return 'Capacity / utilization export: not used by the app yet. The app reads LTR, comments, appointments and subscriptions.';
-    if (has('itm_des_txt') || has('sal_ord_lct_nbr'))
-      return 'Raw subscription transactions: not used. The app reads the store × week subscription export (Net MLRHC+ Subscriptions), which totals these.';
     if (/^recent customer experience/i.test(sh.name.trim()) || top.some((x) => x.startsWith('recent customer experience')))
       return 'Medallia Express Report (recent comments): not needed. The LTR Tracker and the Medallia Responses export carry the same surveys and comments.';
   }
@@ -797,6 +888,7 @@ export function parseFile(req: ParseRequest): ParsedFile {
       case 'store-map': result.stores = buildStores(ctx, body, cand.map); break;
       case 'appointments': result.appointments = buildAppointments(ctx, body, cand.map); break;
       case 'subscriptions': { const s = buildSubscriptions(ctx, body, cand.map, req.today ?? todayISO()); result.subscriptionWeeks = s.weeks; result.subscriptionSnapshot = s.snapshot; break; }
+      case 'transactions': { const t = buildTransactions(ctx, body, cand.map); result.subscriptionDays = t.days; result.subscriptionSnapshots = t.snapshots; result.subscriptionWeeks = t.weeks; break; }
       case 'medallia-analytics': result.attributeWeekly = buildAnalyticsLong(ctx, body, cand.map); break;
       case 'medallia-topics': {
         // Topic tables can sit anywhere in the sheet (two blocks for Top/Bottom), so read the whole sheet.

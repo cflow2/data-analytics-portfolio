@@ -3,7 +3,7 @@
  * The export is year-to-date and refreshed daily, so "yesterday" = this export's week-to-date minus the previous
  * export's; "same point last week" = the export taken 7 days earlier. Without those exports we say so.
  */
-import type { SubscriptionSnapshot, SubscriptionWeek, SurveyRecord } from '@/domain/types';
+import type { SubscriptionDay, SubscriptionSnapshot, SubscriptionWeek, SurveyRecord } from '@/domain/types';
 import { addDays, diffDays, type ISODate } from '@/lib/dates';
 import { weekStart, DEFAULT_FY_START } from '@/lib/fiscal';
 import { countsForLtr } from '@/domain/survey';
@@ -118,8 +118,8 @@ export function subsPulse(snaps: SubscriptionSnapshot[], weeks: SubscriptionWeek
       const b = sumSnap(before.cur, keep);
       period = { subs: wtd.subs - b.subs, instore: wtd.instore - b.instore, online: wtd.online - b.online, from, to };
       periodByStore = Object.fromEntries(Object.entries(snap.cur).map(([no, [sv, iv]]) => [no, [sv - (before.cur[no]?.[0] ?? 0), iv - (before.cur[no]?.[1] ?? 0)] as [number, number]]));
-    } else periodNote = `Load the export taken on ${from} (data through ${addDays(from, -1)}) to see what sold ${from === to ? 'that day' : 'in that period'}.`;
-  } else periodNote = `The latest export covers through ${snap.through}; load the export with data through ${to}.`;
+    } else periodNote = `Load the raw transactions export (or the subscription export taken on ${from}) to see what sold ${from === to ? 'that day' : 'in that period'}.`;
+  } else periodNote = `Subscription data covers through ${snap.through}; load the latest raw transactions export to bring it through ${to}.`;
   const lw = byThrough(addDays(snap.through, -7));
   const samePointLastWeek = lw && lw.fw === snap.fw - 1 ? { ...sumSnap(lw.cur, keep), through: lw.through } : null;
   const priorWeekFull = sumSnap(snap.prior, keep);
@@ -131,6 +131,21 @@ export function subsPulse(snaps: SubscriptionSnapshot[], weeks: SubscriptionWeek
   const fyTotal = weeks.filter((w) => w.fy === snap.fy && w.fw < snap.fw && keep(w.storeNo)).reduce((a, w) => a + w.subs, 0) + wtd.subs;
   const pace = subsPace(snap.fw, days, wtd.subs, priorWeekFull.subs, samePointLastWeek ? samePointLastWeek.subs : null);
   return { snap, fw: snap.fw, days, wtd, period, periodNote, samePointLastWeek, priorWeekFull, topInstore, periodTopInstore, fyTotal, stale: snap.through < to, pace };
+}
+
+// ───────── daily sales (raw transaction export) ─────────
+export interface SubsDayRow { date: ISODate; net: number; sales: number; returns: number; instore: number; revenue: number }
+
+/** Net subscriptions per business day for the last `n` days that have data, optionally for some stores only. */
+export function dailySubs(days: SubscriptionDay[], keepStore: (no: string) => boolean = () => true, n = 35): SubsDayRow[] {
+  const m = new Map<ISODate, SubsDayRow>();
+  for (const d of days) {
+    if (!keepStore(d.storeNo)) continue;
+    const r = m.get(d.date) ?? { date: d.date, net: 0, sales: 0, returns: 0, instore: 0, revenue: 0 };
+    r.net += d.net; r.sales += d.sales; r.returns += d.returns; r.instore += d.instore; r.revenue += d.revenue;
+    m.set(d.date, r);
+  }
+  return [...m.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-n);
 }
 
 // ───────── weekly series and rankings ─────────

@@ -5,7 +5,7 @@ import { DEFAULT_TAXONOMY, type ThemeDef } from '@/domain/taxonomy';
 import { normalizeApptId } from '@/ingest/normalize';
 import { buildStoreDirectory } from '@/domain/geo';
 import type {
-  AppointmentRecord, AttributeWeekly, MedalliaTopic, FollowUpRecord, ImportedFile, LeadershipQuestion, StoreRecord, SubscriptionSnapshot, SubscriptionWeek, SurveyRecord, ThemeTag, WeekMeta,
+  AppointmentRecord, AttributeWeekly, MedalliaTopic, FollowUpRecord, ImportedFile, LeadershipQuestion, StoreRecord, SubscriptionDay, SubscriptionSnapshot, SubscriptionWeek, SurveyRecord, ThemeTag, WeekMeta,
 } from '@/domain/types';
 
 export interface Dataset {
@@ -14,6 +14,8 @@ export interface Dataset {
   subscriptionWeeks: SubscriptionWeek[];
   /** one per subscription export, for day-over-day change */
   subscriptionSnapshots: SubscriptionSnapshot[];
+  /** subscriptions sold per store per business day (raw transaction export) */
+  subscriptionDays: SubscriptionDay[];
   /** every associate in the appointment file, sorted */
   associates: string[];
   /** appointment file rows by normalized Appointment ID */
@@ -37,10 +39,10 @@ const Ctx = createContext<DatasetState>({ data: undefined, loading: true, error:
 /** Loads the whole (local, modest-size) dataset once and keeps it live; screens compute from memory. */
 export function DatasetProvider({ children }: { children: ReactNode }) {
   const q = useLive(async () => {
-    const [surveys, appointments, subscriptionWeeks, subscriptionSnapshots, followups, stores, tagList, attributeWeekly, weeks, files, tax, questions, medalliaTopics] = await Promise.all([
+    const [surveys, appointments, subscriptionWeeks, subscriptionSnapshots, followups, stores, tagList, attributeWeekly, weeks, files, tax, questions, medalliaTopics, subscriptionDays] = await Promise.all([
       db.surveys.toArray(), db.appointments.toArray(), db.subscriptionWeeks.toArray(), db.subscriptionSnapshots.toArray(), db.followups.toArray(), db.stores.toArray(), db.tags.toArray(),
       db.attributeWeekly.toArray(), db.weeks.toArray(), db.files.orderBy('importedAt').reverse().toArray(),
-      db.kv.get('taxonomy'), db.questions.toArray(), db.medalliaTopics.toArray(),
+      db.kv.get('taxonomy'), db.questions.toArray(), db.medalliaTopics.toArray(), db.subscriptionDays.toArray(),
     ]);
     const taxonomy = (tax?.value as ThemeDef[] | undefined) ?? DEFAULT_TAXONOMY;
     // RedVest Associate joined by Appointment ID (the appointment file can be loaded before or after the Tracker).
@@ -58,7 +60,7 @@ export function DatasetProvider({ children }: { children: ReactNode }) {
     // A survey without a store number takes it from its follow-up row (same survey ID).
     const fuStore = new Map(followups.filter((f) => f.surveyId && f.storeNo).map((f) => [f.surveyId!, f.storeNo]));
     for (const s of surveys) if (!s.storeNo && fuStore.has(s.id)) s.storeNo = fuStore.get(s.id)!;
-    return { surveys, appointments: byId, subscriptionWeeks, subscriptionSnapshots, associates: [...new Set(appointments.map((a) => a.associate).filter(Boolean))].sort(), followups, stores, tagList, attributeWeekly, weeks, files, taxonomy, questions, medalliaTopics };
+    return { surveys, appointments: byId, subscriptionWeeks, subscriptionSnapshots, subscriptionDays, associates: [...new Set(appointments.map((a) => a.associate).filter(Boolean))].sort(), followups, stores, tagList, attributeWeekly, weeks, files, taxonomy, questions, medalliaTopics };
   }, []);
   const data = useMemo<Dataset | undefined>(() => q.data && {
     ...q.data,

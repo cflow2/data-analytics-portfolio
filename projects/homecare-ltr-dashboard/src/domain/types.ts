@@ -8,7 +8,7 @@ export type TagSource = 'AI' | 'Rule' | 'Manual' | 'Demo';
 export type FollowUpStatus = 'Documented' | 'Email only' | 'Missing';
 export type FileKind =
   | 'tracker' | 'medallia-responses' | 'medallia-analytics' | 'commentary'
-  | 'followup' | 'store-map' | 'appointments' | 'subscriptions' | 'medallia-topics' | 'demo';
+  | 'followup' | 'store-map' | 'appointments' | 'subscriptions' | 'transactions' | 'medallia-topics' | 'demo';
 
 export type AttributeKey =
   | 'value' | 'scheduling' | 'quality' | 'timeToAppt' | 'processPrior'
@@ -72,6 +72,26 @@ export interface SubscriptionWeek {
   followUpRequired: number;
   sourceFile: string;
   demo?: boolean;
+}
+
+/** HomeCare+ subscriptions sold at one store on one business day (from the raw transaction export). */
+export interface SubscriptionDay {
+  id: string; // `${date}:${storeNo}`
+  /** business date (BUS_DT): the day the sale counts toward, and the fiscal week follows it */
+  date: ISODate;
+  fy: number;
+  fw: number;
+  storeNo: string;
+  storeSet: string;
+  /** sales minus returns (net new subscriptions) */
+  net: number;
+  sales: number;
+  /** returns = cancellations / refunds */
+  returns: number;
+  /** net sold in store (Channel = Store); the rest is online */
+  instore: number;
+  revenue: number;
+  sourceFile: string;
 }
 
 /** What one subscription export said about the current and prior week, so day-over-day change can be worked out. */

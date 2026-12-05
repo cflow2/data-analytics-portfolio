@@ -136,7 +136,7 @@ function SubsCard({ f }: { f: PulseFacts }) {
   const s = f.subs;
   if (!s) return (
     <Card title="Subscriptions">
-      <p className="text-sm text-muted">No subscription export covers {f.periodLabel}. Upload the daily HomeCare+ subscription export (store × week, YTD) on the Data Manager. Upload it every morning: “yesterday” is worked out from the difference between consecutive exports.</p>
+      <p className="text-sm text-muted">No subscription data covers {f.periodLabel}. Upload the HomeCare+ raw transactions export (raw_transactions.xlsx) on the Data Manager: it gives subscriptions sold each day, so one file a morning is enough. The store × week subscription export still works too.</p>
     </Card>
   );
   const sp = s.samePointLastWeek;
@@ -155,7 +155,7 @@ function SubsCard({ f }: { f: PulseFacts }) {
       </div>
       <PaceLine s={s} />
       {s.stale && <p className="mt-2 text-xs text-surveys">The latest subscription export covers through {s.snap.through}, not {f.to}.</p>}
-      <p className="mt-2 text-xs text-muted">Net of cancellations. Data through {s.snap.through} (export {s.snap.id.replace('T', ' ').slice(0, 16)}).</p>
+      <p className="mt-2 text-xs text-muted">Net of cancellations. Data through {s.snap.through} ({s.snap.id.startsWith('tx:') ? 'raw transactions export' : `export ${s.snap.id.replace('T', ' ').slice(0, 16)}`}).</p>
     </Card>
   );
 }

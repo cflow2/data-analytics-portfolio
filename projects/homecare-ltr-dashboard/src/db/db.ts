@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type {
-  SurveyRecord, AppointmentRecord, FollowUpRecord, SubscriptionWeek, SubscriptionSnapshot, AttributeWeekly, StoreRecord, ThemeTag, OriginalText,
+  SurveyRecord, AppointmentRecord, FollowUpRecord, SubscriptionWeek, SubscriptionDay, SubscriptionSnapshot, AttributeWeekly, StoreRecord, ThemeTag, OriginalText,
   ImportedFile, WeekMeta, LeadershipQuestion, KV, MedalliaTopic,
 } from '@/domain/types';
 
@@ -13,6 +13,8 @@ export class HomeCareDB extends Dexie {
   subscriptionWeeks!: EntityTable<SubscriptionWeek, 'id'>;
   /** one per subscription export: current/prior week by store, for “yesterday” and same-point-last-week */
   subscriptionSnapshots!: EntityTable<SubscriptionSnapshot, 'id'>;
+  /** subscriptions sold by store and business day (raw transaction export) */
+  subscriptionDays!: EntityTable<SubscriptionDay, 'id'>;
   attributeWeekly!: EntityTable<AttributeWeekly, 'id'>;
   /** Medallia Text Analytics topics by fiscal week and division (comparison only) */
   medalliaTopics!: EntityTable<MedalliaTopic, 'id'>;
@@ -59,13 +61,15 @@ export class HomeCareDB extends Dexie {
     this.version(4).stores({ subscriptionWeeks: 'id, fy, fw, storeNo, region', subscriptionSnapshots: 'id, through, fw' });
     // v5: Medallia Text Analytics topic exports (one per division and week)
     this.version(5).stores({ medalliaTopics: 'id, fw, division' });
+    // v6: daily subscription sales from the raw transaction export
+    this.version(6).stores({ subscriptionDays: 'id, date, fw, storeNo' });
   }
 }
 
 export const db = new HomeCareDB();
 
 export const DATA_TABLES = [
-  'surveys', 'appointments', 'subscriptionWeeks', 'subscriptionSnapshots', 'medalliaTopics', 'followups', 'attributeWeekly', 'stores', 'tags', 'originals', 'files',
+  'surveys', 'appointments', 'subscriptionWeeks', 'subscriptionSnapshots', 'subscriptionDays', 'medalliaTopics', 'followups', 'attributeWeekly', 'stores', 'tags', 'originals', 'files',
   'weeks', 'questions', 'kv',
 ] as const;
 export type DataTable = (typeof DATA_TABLES)[number];
