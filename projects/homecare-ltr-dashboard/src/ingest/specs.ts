@@ -62,6 +62,7 @@ export const SPECS: KindSpec[] = [
       { key: 'comment', label: 'Comment', required: false, aliases: [COMMENT_HC, 'comment', 'comments', 'feedback'], contains: [['additional feedback']] },
       { key: 'storeNo', label: 'Store #', required: false, aliases: ['store #', 'store number', 'store no', 'store'] },
       { key: 'region', label: 'Region', required: false, aliases: ["lowe's region", 'region'] },
+      { key: 'market', label: "Lowe's Market", required: false, aliases: ["lowe's market", 'market'] },
       { key: 'division', label: "Lowe's Division", required: false, aliases: ["lowe's division", 'division'] },
       { key: 'topics', label: 'Medallia topic tags', required: false, aliases: ['combined ta topics', 'combined topics and sentiments tagged original'] },
       { key: 'storeName', label: 'Store (name)', required: false, aliases: ['store name'] },

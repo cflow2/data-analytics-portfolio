@@ -3,6 +3,7 @@ import { SlideConfigEditor } from '@/components/settings/SlideConfigEditor';
 import { RedactionRulesEditor } from '@/components/data/RedactionRulesEditor';
 import { TaxonomyEditor } from '@/components/voc/TaxonomyEditor';
 import { EmailTemplateEditor } from '@/components/settings/EmailTemplateEditor';
+import { TrackerSettings } from '@/components/settings/TrackerSettings';
 import { useImports } from '@/state/imports';
 import { useLive } from '@/hooks/useLive';
 import { db } from '@/db/db';
@@ -85,6 +86,9 @@ export function Settings() {
         </Card>
         <Card title="LTR slide: divisions, map and Key Drivers" className="col-span-2">
           <SlideConfigEditor />
+        </Card>
+        <Card title="Detractor Tracker" className="col-span-2">
+          <TrackerSettings />
         </Card>
         <Card title="Store manager email" className="col-span-2">
           <EmailTemplateEditor />

@@ -506,13 +506,13 @@ function Regions({ rows, role, benchmark, onPick, selected }: { rows: RegionRow[
 
 // ── Close the loop ──────────────────────────────────────────────────────────────────────────────────
 function CloseLoop({ loop, role, label, onPick }: { loop: Loop; role: HubRole; label: (id: string) => string; onPick: (id: string) => void }) {
-  const title = loop.total === 0 ? 'No detractors to follow up' : loop.overdue ? `${loop.overdue} detractor${loop.overdue === 1 ? ' is' : 's are'} past the 48-hour window` : 'Every detractor is within the 48-hour window';
+  const title = loop.total === 0 ? 'No detractors to follow up' : loop.overdue ? `${loop.overdue} detractor${loop.overdue === 1 ? ' is' : 's are'} past their follow-up due date` : 'Every open detractor is within its follow-up due date';
   const list = loop.cases.filter((c) => c.open).slice(0, role === 'market' ? 50 : role === 'region' ? 6 : 4);
   return (
     <HubCard title={title} tag="Close the loop">
       <div className="grid grid-cols-3 gap-2">
         <Stat label="Open cases" value={String(loop.open)} />
-        <Stat label="Past 48h" value={String(loop.overdue)} tone={loop.overdue ? 'neg' : undefined} />
+        <Stat label="Past due" value={String(loop.overdue)} tone={loop.overdue ? 'neg' : undefined} />
         <Stat label="Recovered" value={loop.recoveredPct === null ? '—' : `${fmt(loop.recoveredPct, 0)}%`} tip="Detractors whose store follow-up is documented" />
       </div>
       {list.length > 0 && (

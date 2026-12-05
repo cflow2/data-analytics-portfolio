@@ -141,7 +141,7 @@ export function FollowupAging() {
             <KpiCard label={`Open cases · ${rangeLabel}`} value={<>{sm.open}<span className="font-sans text-sm font-normal text-muted"> of {sm.cases}</span></>}
               sub="0–8 surveys with no documented contact with the member" />
             <KpiCard label="Overdue" value={<span className={cx(sm.overdue > 0 && 'text-surveys')}>{sm.overdue}</span>}
-              sub="past the Tracker's Follow-up Due date, or 48+ hours old without one" />
+              sub="past Follow-up Due (the tracker's date, else survey date + 2 business days)" />
             <KpiCard label="Contacted" value={sm.documentedPct === null ? '—' : `${Math.round(sm.documentedPct)}%`} n={sm.cases}
               sub={`${sm.cases - sm.open} of ${sm.cases} with documented contact`} />
             <KpiCard label="Median days to contact" value={days(sm.medianContact, sm.allExact)}

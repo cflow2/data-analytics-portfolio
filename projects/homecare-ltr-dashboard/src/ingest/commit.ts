@@ -7,6 +7,8 @@ import { normalizeApptId, textKey } from './normalize';
 import type { FollowUpCheck, ParsedFile, TopicMeta, ValidationReport } from './types';
 import { surveyDivision } from '@/analytics/ltr';
 import { countsOff } from '@/analytics/medalliaTopics';
+import { mergeFromTracker } from '@/analytics/tracker';
+import { DEFAULT_FOLLOWUP_DAYS } from '@/domain/tracker';
 
 export async function lockedWeeks(database: HomeCareDB = defaultDb): Promise<Set<number>> {
   return new Set((await database.weeks.toArray()).filter((w) => w.locked).map((w) => w.fw));
@@ -134,6 +136,7 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
   let originals: OriginalText[] = b.originals;
   const touchedWeeks = new Set<number>();
   const surveyStoreNos = new Set<string>();
+  let linkedFollowups: FollowUpRecord[] = [];
 
   await database.transaction('rw', [database.surveys, database.followups, database.stores, database.attributeWeekly, database.originals, database.files, database.weeks, database.tags], async () => {
     // ── surveys ──
@@ -256,6 +259,7 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
       const bySurvey = new Map((await database.followups.where('surveyId').anyOf(linkedIds).toArray()).map((x) => [x.surveyId!, x]));
       carryHistory(fus, fus.map((f, i) => existing[i] ?? (f.surveyId ? bySurvey.get(f.surveyId) : undefined)), observedOn(b));
       await database.followups.bulkPut(fus);
+      linkedFollowups = fus;
       fws.forEach((w) => touchedWeeks.add(w));
     }
 
@@ -273,6 +277,17 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
 
     await database.originals.bulkPut(originals);
   });
+
+  // ── Detractor Tracker: rows from the Tracker file become cases (new ones) or merge into existing cases field by field
+  if (linkedFollowups.length) {
+    const settings = (await database.kv.get('settings'))?.value as { followUpDays?: number } | undefined;
+    const ids = [...new Set(linkedFollowups.map((f) => f.surveyId).filter((x): x is string => !!x))];
+    const existing = new Map((await database.trackerCases.bulkGet(ids)).filter((x): x is NonNullable<typeof x> => !!x).map((c) => [c.id, c]));
+    const m = mergeFromTracker(existing, linkedFollowups, parsed.name ?? 'Tracker', new Date().toISOString(), settings?.followUpDays ?? DEFAULT_FOLLOWUP_DAYS);
+    if (m.cases.length) await database.trackerCases.bulkPut(m.cases);
+    report.info ??= [];
+    report.info.push(`Detractor Tracker: ${m.created} new case(s), ${m.updated} updated from the file` + (m.conflicts ? `, ${m.conflicts} field(s) changed in both the app and the file: pick one on the Detractor Tracker screen` : '') + (m.unlinked ? `; ${m.unlinked} row(s) not linked to a survey yet` : '') + '.');
+  }
 
   if (lockedRows) { report.lockedWeekRows = lockedRows; report.dropped['Week is locked'] = lockedRows; report.rowsKept -= lockedRows; }
 

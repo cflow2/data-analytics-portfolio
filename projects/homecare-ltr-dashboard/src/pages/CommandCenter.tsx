@@ -112,7 +112,7 @@ export function CommandCenter() {
     const alerts: Alert[] = [];
     if (damage.length) alerts.push({ id: 'dmg', level: 'act', text: `${damage.length} survey comment${damage.length === 1 ? '' : 's'} mention damage or safety`, to: '/detractors' });
     const notDoc = dets.filter((d) => d.followUp !== 'Documented');
-    if (notDoc.length) alerts.push({ id: 'fu', level: 'act', text: `${notDoc.length} of ${dets.length} detractors without documented SM follow-up (${dets.filter((d) => d.overdue).length} past 48 hours)`, to: '/detractors' });
+    if (notDoc.length) alerts.push({ id: 'fu', level: 'act', text: `${notDoc.length} of ${dets.length} detractors without documented SM follow-up (${dets.filter((d) => d.overdue).length} past their follow-up due date)`, to: '/detractors' });
     for (const b of below) alerts.push({ id: `r${b.r}`, level: 'watch', text: `${b.r} below ${benchmark}%: ${b.s.pct!.toFixed(1)}% (n=${b.s.n})`, to: `/regions` });
     for (const p of problems.slice(0, 5)) alerts.push({ id: p, level: 'watch', text: p, to: '/data' });
 

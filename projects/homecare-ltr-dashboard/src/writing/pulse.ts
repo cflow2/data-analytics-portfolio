@@ -78,7 +78,7 @@ export interface PulseFacts {
   emerging: (ThemeCount & { typical: number })[];
   /** week to date: comments tagged as a missed appointment / no-show */
   missed: number;
-  /** detractors from the last 14 days with no documented store contact 48+ hours after the survey */
+  /** detractors from the last 14 days with no documented store contact by their Follow-up Due date */
   overdue: { count: number; oldest: { storeNo: string; days: number } | null };
   /** appointments dated on the meeting day in the appointment file; null when no schedule for today or later is loaded */
   appointmentsToday: { n: number; byRegion: { key: string; count: number }[] } | null;
@@ -220,12 +220,12 @@ export function pulseFacts(ds: Dataset, date: ISODate, benchmark = 93, fyStart?:
   const regionsBelow = countBy(weekSoFar, (s) => s.region).map((r) => ({ region: r.key, s: sum(weekSoFar.filter((s) => s.region === r.key)) }))
     .filter((r) => r.s.n >= 10 && r.s.pct !== null && r.s.pct < benchmark).sort((a, b) => a.s.pct! - b.s.pct!).slice(0, 3);
 
-  // One thing to watch (screen card): damage → a 0–6 that needs a 48-hour follow-up → a region with 2+ low scores → week to date below benchmark.
+  // One thing to watch (screen card): damage → a 0–6 that needs follow-up within 2 business days → a region with 2+ low scores → week to date below benchmark.
   const zeroSix = dets.find((s) => s.ltr! <= 6);
   const byRegion = countBy(dets, (s) => s.region).find((x) => x.count >= 2);
   let watch = 'Nothing unusual in yesterday’s surveys.';
   if (damage.length) watch = `${damage.length} comment${damage.length === 1 ? '' : 's'} mention${damage.length === 1 ? 's' : ''} damage or safety; make sure Field Support has ${damage.length === 1 ? 'it' : 'them'}.`;
-  else if (zeroSix) watch = `The ${zeroSix.ltr} at ${storeLabel(zeroSix.storeNo, ds.stores)}: make sure the store follows up within 48 hours.`;
+  else if (zeroSix) watch = `The ${zeroSix.ltr} at ${storeLabel(zeroSix.storeNo, ds.stores)}: make sure the store follows up within 2 business days.`;
   else if (byRegion) watch = `${byRegion.key} had ${byRegion.count} scores of 0–8.`;
   else if (wtdS.pct !== null && wtdS.pct < benchmark) watch = `FW${fw} is at ${wtdS.pct.toFixed(1)}% so far, below ${benchmark}.`;
 
@@ -279,7 +279,7 @@ export const wordCount = (text: string) => plainText(text).split(/\s+/).filter((
 export const plainText = (text: string) => text.replace(/\*\*/g, '');
 
 export function pulseDoc(f: PulseFacts): PulseDoc {
-  const numbers: number[] = [f.benchmark, 48, 10];
+  const numbers: number[] = [f.benchmark, 2, 10];
   const n = (v: number, txt = v.toLocaleString('en-US')) => { numbers.push(v); return txt; };
   const pct = (s: LtrSummary) => n(s.pct!, `${s.pct!.toFixed(1)}%`);
   const plural = (k: number, one: string, many = `${one}s`) => `${n(k)} ${k === 1 ? one : many}`;
@@ -449,7 +449,7 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
       : `**Today’s appointments:** ${plural(f.appointmentsToday.n, 'appointment')} scheduled${f.appointmentsToday.byRegion.length ? `, most in ${f.appointmentsToday.byRegion.map((r) => `${r.key} (${n(r.count)})`).join(' and ')}` : ''}.`, true);
   const ops: string[] = [];
   if (f.damage.length) ops.push(`${plural(f.damage.length, 'comment')} ${whenLower} mention${f.damage.length === 1 ? 's' : ''} damage or safety; confirm Field Support has ${f.damage.length === 1 ? 'it' : 'them'}`);
-  if (f.overdue.count) ops.push(`**${plural(f.overdue.count, 'detractor')}** still ${f.overdue.count === 1 ? 'has' : 'have'} no documented store follow-up after 48 hours${f.overdue.oldest ? `; the oldest is ${store(f.overdue.oldest.storeNo)} at ${plural(f.overdue.oldest.days, 'day')}` : ''}`);
+  if (f.overdue.count) ops.push(`**${plural(f.overdue.count, 'detractor')}** still ${f.overdue.count === 1 ? 'has' : 'have'} no documented store follow-up past the due date${f.overdue.oldest ? `; the oldest is ${store(f.overdue.oldest.storeNo)} at ${plural(f.overdue.oldest.days, 'day')}` : ''}`);
   if (f.missed) ops.push(`${plural(f.missed, 'member')} said nobody showed up this week`);
   add(w, ops.length ? 1 : 3, `**Operational:** ${ops.length ? ops.join('; ') : 'no damage reports, missed appointments or overdue follow-ups in the loaded data'}.`, true);
 

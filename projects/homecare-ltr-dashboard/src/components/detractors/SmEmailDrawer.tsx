@@ -7,12 +7,15 @@ import { formatPhone, normalizeApptId } from '@/ingest/normalize';
 import { saveEmailEdits } from '@/state/emailTemplate';
 import { buildSmEmail, firstName, type EmailEdits, type EmailFacts, type EmailTemplate } from '@/writing/smEmail';
 import { Drawer } from '@/components/ui/Drawer';
+import { TRACKER_SOURCE } from '@/analytics/tracker';
 import { Button, cx } from '@/components/ui/primitives';
 
 /** SM name: the follow-up row for this survey, else the most recent SM listed for the store. */
 export function smNameFor(s: SurveyRecord, ds: Dataset): { name?: string; from: string } {
   const own = ds.followups.find((f) => f.surveyId === s.id && f.sm.trim());
-  if (own) return { name: own.sm.trim(), from: 'the follow-up file' };
+  if (own) return { name: own.sm.trim(), from: own.sourceFile === TRACKER_SOURCE ? 'the Detractor Tracker' : 'the follow-up file' };
+  const set = ds.smRoster?.find((r) => r.storeNo === s.storeNo && r.sm.trim());
+  if (set) return { name: set.sm.trim(), from: 'the SM roster in Settings' };
   const latest = ds.followups.filter((f) => f.storeNo === s.storeNo && f.sm.trim()).sort((a, b) => b.date.localeCompare(a.date))[0];
   return latest ? { name: latest.sm.trim(), from: `the follow-up file (store’s latest SM, ${latest.date})` } : { from: '' };
 }

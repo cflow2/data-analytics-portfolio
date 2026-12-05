@@ -4,6 +4,7 @@
  * the Hub never invents NPS, CSAT or effort numbers the data doesn't have.
  */
 import { ATTRIBUTES } from '@/domain/attributes';
+import { DEFAULT_FOLLOWUP_DAYS, followUpDue } from '@/domain/tracker';
 import type { AttributeKey, AttributeWeekly, FollowUpRecord, SurveyRecord, ThemeTag } from '@/domain/types';
 import { ltrSummary, top2Box } from '@/lib/ltr';
 import { NO_COMMENT, UNTAGGED } from './pointsLost';
@@ -197,14 +198,15 @@ export function weekAlerts(week: SurveyRecord[], prevWeek: SurveyRecord[], tags:
 export interface LoopCase { surveyId: string; score: number; theme: string; region: string; storeNo: string; date: string; hoursOpen: number; status: 'Documented' | 'Email only' | 'Missing'; overdue: boolean; open: boolean }
 export interface Loop { total: number; open: number; overdue: number; recoveredPct: number | null; cases: LoopCase[] }
 
-/** Every 0–8 survey in the period is a case; it's closed once the store's follow-up is documented. Over 48 hours open = past SLA. */
-export function closeTheLoop(cur: SurveyRecord[], followups: FollowUpRecord[], tags: Map<string, ThemeTag>, now: Date, slaHours = 48): Loop {
+/** Every 0–8 survey in the period is a case; it's closed once the store's follow-up is documented. Open past its Follow-up Due date (survey date + 2 business days unless the tracker says otherwise) = overdue. */
+export function closeTheLoop(cur: SurveyRecord[], followups: FollowUpRecord[], tags: Map<string, ThemeTag>, now: Date, dueDays = DEFAULT_FOLLOWUP_DAYS): Loop {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const fu = new Map(followups.filter((f) => f.surveyId).map((f) => [f.surveyId!, f]));
   const cases = scored(cur).filter((s) => s.ltr! <= 8).map((s) => {
     const status = fu.get(s.id)?.status ?? 'Missing';
     const hoursOpen = Math.max(0, Math.round((now.getTime() - new Date(`${s.date}T12:00:00`).getTime()) / 3_600_000));
     const open = status !== 'Documented';
-    return { surveyId: s.id, score: s.ltr!, theme: themeOf(s, tags), region: s.region, storeNo: s.storeNo, date: s.date, hoursOpen, status, open, overdue: open && hoursOpen > slaHours };
+    return { surveyId: s.id, score: s.ltr!, theme: themeOf(s, tags), region: s.region, storeNo: s.storeNo, date: s.date, hoursOpen, status, open, overdue: open && today > (fu.get(s.id)?.dueDate ?? followUpDue(s.date, dueDays)) };
   }).sort((a, b) => Number(b.open) - Number(a.open) || b.hoursOpen - a.hoursOpen || a.score - b.score);
   const open = cases.filter((c) => c.open).length;
   return { total: cases.length, open, overdue: cases.filter((c) => c.overdue).length, recoveredPct: cases.length ? (100 * (cases.length - open)) / cases.length : null, cases };

@@ -3,6 +3,7 @@ import { db } from '@/db/db';
 import { DEFAULT_FY_START } from '@/lib/fiscal';
 import { DEFAULT_BENCHMARK, DEFAULT_THRESHOLDS, type SampleThresholds } from '@/lib/ltr';
 import type { ISODate } from '@/lib/dates';
+import { DEFAULT_FOLLOWUP_DAYS } from '@/domain/tracker';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -12,6 +13,10 @@ export interface Settings {
   thresholds: SampleThresholds;
   theme: ThemeMode;
   navCollapsed: boolean;
+  /** Follow-up Due = survey date + this many business days */
+  followUpDays: number;
+  /** who made an edit on the Detractor Tracker (this device) */
+  deviceName: string;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,6 +25,8 @@ export const DEFAULT_SETTINGS: Settings = {
   thresholds: DEFAULT_THRESHOLDS,
   theme: 'system',
   navCollapsed: false,
+  followUpDays: DEFAULT_FOLLOWUP_DAYS,
+  deviceName: '',
 };
 
 const KEY = 'settings';
@@ -39,8 +46,8 @@ export const useSettings = create<SettingsState>((set, get) => ({
   },
   update: (patch) => {
     set(patch);
-    const { fyStart, benchmark, thresholds, theme, navCollapsed } = { ...get(), ...patch };
-    void db.kv.put({ key: KEY, value: { fyStart, benchmark, thresholds, theme, navCollapsed } });
+    const { fyStart, benchmark, thresholds, theme, navCollapsed, followUpDays, deviceName } = { ...get(), ...patch };
+    void db.kv.put({ key: KEY, value: { fyStart, benchmark, thresholds, theme, navCollapsed, followUpDays, deviceName } });
   },
 }));
 

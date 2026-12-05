@@ -32,7 +32,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Single file opens from file://', (await page.title()).includes('HomeCare+'));
   // Empty states: with nothing loaded, every data screen names the files to upload.
   const emptyMissing = [];
-  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
+  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/tracker', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
     await page.goto(url + '#' + r); await page.waitForTimeout(500);
     const body = await main();
     if (!/Go to Data Manager|Upload these files|Nothing is loaded|No data/i.test(body) || /This screen hit a problem/.test(body)) emptyMissing.push(r);
@@ -134,6 +134,25 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
     /^Hi (\w+|\[SM first name\]),/.test(preview) && /We received a \d LTR detractor from DEMO \w+ \w+ following a HomeCare\+ appointment on \d\d\/\d\d\/\d\d with DEMO/.test(preview)
       && /Customer Information/.test(preview) && /Job ID: DEMO-J-/.test(preview) && /Associate: DEMO/.test(preview) && /(555-\d{3}-\d{4}|\[Customer phone\])/.test(preview)
       && /Thank You,/.test(preview) && /copied/i.test(copiedMsg) && copiedMark > 0, preview.split('\n').slice(0, 3).join(' | '));
+
+  // 4c2. Detractor Tracker: log from the inbox, fill Contacted On, the row turns contacted and the KPI moves; copy rows in the Tracker's order
+  await page.goto(url + '#/tracker?fw=40'); await page.waitForTimeout(800);
+  let tr = await main();
+  const trOk1 = /Not yet logged/.test(tr) && /New detractors/.test(tr);
+  const seedBtn = page.locator('button:has-text("Bring in")');
+  if (await seedBtn.count()) { await seedBtn.first().click(); await page.waitForTimeout(600); }
+  const logAllBtn = page.locator('button:has-text("Log all")');
+  if (await logAllBtn.count()) { await logAllBtn.first().click(); await page.waitForTimeout(600); }
+  tr = await main();
+  const rowsBefore = await page.locator('main table tbody tr').count();
+  const firstOpen = page.locator('main table tbody tr:not(.bg-pos-soft) input[data-col="contactedOn"]').first();
+  const openId = (await firstOpen.getAttribute('aria-label')) ?? '';
+  await firstOpen.fill('2026-11-06'); await firstOpen.press('Enter'); await page.waitForTimeout(600);
+  const contacted = await page.locator(`main table tbody tr.bg-pos-soft input[aria-label="${openId}"]`).count();
+  await page.click('button:has-text("Copy rows")'); await page.waitForTimeout(300);
+  tr = await main();
+  check('Detractor Tracker: inbox, Log all, Contacted On marks a case contacted, Copy rows in the Tracker order',
+    trOk1 && rowsBefore > 0 && contacted === 1 && /Copied \d+ rows? in the Tracker's column order/.test(tr) && /Not yet logged\s*0/.test(tr), `rows ${rowsBefore}, contacted ${contacted}`);
 
   // 4d. Insights for other teams (evidence-gated) and the week outlook
   await page.goto(url + '#/insights'); await page.waitForTimeout(800);

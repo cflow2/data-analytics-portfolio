@@ -21,6 +21,7 @@ Your data stays in the browser profile for `file://` pages. Replacing `index.htm
 | When | What | Where |
 |---|---|---|
 | **Daily, morning** | Pick today's date; read or copy the 60-second script on the surveys that came in (Monday covers the weekend). | **Daily Pulse** |
+| **Daily, after the Medallia upload** | Log the new 0–8 surveys from the inbox, email SMs, and fill Status / Root Cause / Contacted On as stores reply. Copy rows (or export .xlsx) into the shared LTR Tracker's Detractors tab. | **Detractor Tracker** |
 | **Monday** | Upload the LTR Tracker, Medallia Responses export, Analytics report, Customer Commentary, the detractor follow-up file, and a Store→District CSV if stores show as Unmapped. Read each file's validation report. | **Data Manager** |
 | **Tuesday** | 1. Check the **Voice of Customer Hub** headline and alerts, then **Command Center** for the week in progress. 2. Clear the **Review Queue** (low-confidence tags, uncertain redaction; add phrases to the rules as you go). 3. Skim **VOC Themes** and **Detractors**. 4. Open **LTR Slide**: check the validation panel, confirm the six callouts and card text, add the RedVest shout-out, then download the .pptx (or PNG) and the talk track. | Several |
 | **Wednesday** | Present the slide (or use **Present** mode). Log every leadership question in **LTR Slide → Leadership questions log**; next week's talk track opens with them, answered from that week's data. | LTR Slide |
@@ -56,6 +57,8 @@ Requires Node 20+. The two `e2e` scripts need Playwright (`npm i -D playwright &
 | A newer Tracker replaces the weeks it covers (removed surveys are deleted and reported) | `src/ingest/commit.ts` | `src/ingest/pipeline.test.ts` (“a newer Tracker restates past weeks”) |
 | Points lost per theme = 100 × (0–8 surveys with that primary theme) ÷ n | `src/analytics/pointsLost.ts` | `src/analytics/pointsLost.test.ts` |
 | Follow-up: Documented only when member contact is described; blank = Missing; voicemail = Documented | `src/ingest/followup.ts` | `src/ingest/specs.test.ts` |
+| Follow-up Due = survey date (LL) + 2 business days (Sat/Sun skipped); overdue = past that date with no documented contact (decision of 12/5/2026, replaces the 48-hour rule) | `src/domain/tracker.ts`; number of days in **Settings → Detractor Tracker** (applies to new cases) | `src/analytics/tracker.test.ts` |
+| Tracker Status list; *SM Contacted Customer* and *Resolved* = contacted, *Unable to Reach - Closed* stays Email only; a Contacted On date = Documented | `src/domain/tracker.ts` | `src/analytics/tracker.test.ts` |
 | Theme taxonomy, keyword rules, default status | **Settings → Theme taxonomy** (stored); defaults in `src/domain/taxonomy.ts` | `src/tagging/engine.test.ts` |
 | Primary-theme precedence, sub-tags | `src/tagging/engine.ts` | `src/tagging/engine.test.ts` |
 | Redaction rules | **Settings → Redaction rules**; defaults in `src/ingest/redact.ts` | `src/ingest/redact.test.ts` |
@@ -97,7 +100,7 @@ Each import produces a **validation report**: rows read/kept/dropped and why, da
 - The JSON backup contains original text — keep it on the work laptop.
 - **Customer name and phone** (appointment file, or a Medallia export that has them, or typed in the email composer) stay in IndexedDB and appear only inside the **Email SM** composer, never on screens, tables, exports or in Presentation mode. The composer quotes the customer's **original** comment, because the store needs the exact words; it reaches Outlook only when you click Copy.
 - **RedVest Associate names** from the appointment file may appear anywhere: screens, filters, tables, exports and Presentation mode (decision of 11/25/2026). Names written *inside* comment text are still redacted.
-- **Store manager names** from the follow-up SM column appear on **Follow-up Aging** (the responsiveness and open-case tables, and their exports) and in the Email SM composer, never in Presentation mode (decision of 12/3/2026). Elsewhere they stay off screens, and names inside comments and insights are still redacted.
+- **Store manager names** from the follow-up SM column (and the Detractor Tracker's SM roster) appear on the **Detractor Tracker**, **Follow-up Aging** (the responsiveness and open-case tables, and their exports) and in the Email SM composer, never in Presentation mode (decision of 12/3/2026). Elsewhere they stay off screens, and names inside comments and insights are still redacted.
 
 ## Theme tagging (rules engine)
 
@@ -230,7 +233,7 @@ These exports are recognised and refused with a plain message instead of being h
 - **What moved LTR (waterfall):** LTR = 100 − points lost to each comment theme, so the change splits exactly into each theme's change in points lost.
 - **Where to act (quadrant):** impact = LTR for members who rated a driver 9–10 minus LTR for those who didn't; performance = % 9–10. Split at the median impact and the average performance. The most urgent "fix first" driver is orange. Needs per-member driver answers in the Medallia Responses export; Medallia Analytics only has weekly totals.
 - **Journey:** Enroll (process before the visit), Schedule (ease of scheduling), Service visit (quality, craftsmanship, professionalism, knowledge), Follow-up (detractors with a documented store follow-up), Renewal (overall subscription and value). The weakest step is flagged as friction. Without per-member answers, the steps use Medallia Analytics' weekly scores (company-wide only).
-- **Regions, Close the loop, In their words:** a region alert needs a drop that's more than chance (two-proportion z ≤ −2, 10+ surveys in both periods). Every 0–8 survey is a case until its follow-up is documented; over 48 hours open is past the SLA. Quotes are the redacted comments, one each from a promoter, a passive and a detractor.
+- **Regions, Close the loop, In their words:** a region alert needs a drop that's more than chance (two-proportion z ≤ −2, 10+ surveys in both periods). Every 0–8 survey is a case until its follow-up is documented; open past its Follow-up Due date (survey date + 2 business days) is overdue. Quotes are the redacted comments, one each from a promoter, a passive and a detractor.
 - **Clicking filters the page:** a waterfall bar, a quadrant dot, a journey step or a comment's theme narrows the page to members who commented on that theme; a region sets the region filter. **Executive / Region / Market** changes the detail: summary; every region with n; the full case queue with stores and more comments.
 - **Alerts:** a region whose LTR, or a theme whose share of detractors, changed more than chance from last week to this week.
 
@@ -282,16 +285,35 @@ The Tracker's Detractors tab can carry four more columns. Each is optional, so o
 | **Survey ID** | Links the row to its survey directly, in any week. Rows without one are matched by week + store + score (+ date), as before. A Survey ID whose survey isn't loaded yet is kept and links when that survey arrives. When the row's store or score differs from the survey's, the import report lists it (usually a typo in the row); the survey's values are used. A repeated Survey ID is dropped as a duplicate. |
 | **Status** | The dropdown value is shown under the follow-up pill and exported. *Resolved* and *SM Contacted Customer* count as **Documented**; *Emailed SM…*, *Pending SM Response*, *Follow-up Sent* and *Unable to Reach…* count as **Email only**. The Insights note can still raise a row to Documented when it describes contact. The row keeps whichever of the two shows more progress. |
 | **Root Cause** | Shown as **Store-confirmed cause** beside the app's comment-based root cause, so the two can be compared. |
-| **Follow-up Due** | Shown as **Due**. A row with a due date is overdue once that date passes without documented contact; rows without one keep the 48-hour rule. |
+| **Follow-up Due** | Shown as **Due**. A row with a due date is overdue once that date passes without documented contact; rows without one are due 2 business days after the survey date. |
 | **Contacted On** | The day the store reached the member. Makes the row **Documented** and gives **Follow-up Aging** an exact days-to-contact. |
 
 **Not on the Tracker's Detractors tab yet** (Detractors screen) lists 0–8 surveys that no follow-up row links to, for this week, the last four weeks, or since the first logged detractor. **Copy rows for the Tracker** copies them tab-separated in the Detractors tab's first five columns (LL, Store, Score, Comment, Survey ID), with the customer's original comment, ready to paste into the first empty row. The original text reaches the clipboard only on that click, as with Email SM.
+
+## Detractor Tracker
+
+**Detractor Tracker** (Report) is the in-app version of the LTR Tracker's Detractors tab: log and work every 0–8 survey here, and keep the shared workbook in step by copying or exporting rows. Everything stays in this browser's IndexedDB (table `trackerCases`, database v8) and is in the Data Manager backup.
+
+- **New detractors (inbox):** 0–8 surveys in the range with no case yet, newest first. **Log** one or **Log all**. A new case takes the store's SM and email from **Settings → Detractor Tracker → Store SM roster**, else the latest case or Tracker row for that store, and Follow-up Due = survey date + 2 business days.
+- **Bring in N rows from your imported Tracker:** turns follow-up rows already loaded (linked to a survey) into cases, once. Importing an LTR Tracker or follow-up file afterwards does this automatically and merges (below).
+- **Tracker table:** LL, Store, Score, Comment, Survey ID, SM, SM email, Status, Root Cause (the app's theme list), Follow-up Due, Contacted On, Days Open, Insights. Edits save as you leave the cell. **Tab** moves across; **Enter** moves down the column (Shift+Enter up). A **Contacted On** date marks the case Documented (Status becomes *SM Contacted Customer* unless it already says contact happened), stops it being overdue and blanks Days Open. Rows: red overdue, amber open, green contacted.
+- **Tiles** (for the range and filters): open, overdue, not yet logged, % contacted, median days from survey to Contacted On.
+- **Email SM** opens the same composer as Detractors; **Card** gives a one-case summary to copy (formatted + plain text) or print. The card uses the redacted comment.
+- **Copy rows / Export .xlsx:** the rows shown, in the Detractors tab's order: `LL, Score, Comment, Store, SM, Insights, Region, FW, FQ, FP` (the ten columns it has today) then `Survey ID, Status, Root Cause, Follow-up Due, Contacted On`. Region and Store are numbers, FQ/FP come from the fiscal calendar, dates are M/D/YYYY, text that starts with = + - @ gets a leading apostrophe so Excel keeps it as text. Comment and Insights are the original words when this device has them (the exact text reaches the clipboard or file only on that click).
+- **Who and when:** every edit stores the device name (**Settings → Detractor Tracker**) and time per field.
+- **Merge with a re-imported Tracker:** Survey ID is the key. Per field (SM, Status, Root Cause, Follow-up Due, Contacted On, Insights) the app compares the file and the app with the value at the last import: changed only in the file → the file wins; only in the app → the app's value stays; in both → listed under **Changed in both places** until you pick one. Re-importing the same file changes nothing.
+- **Every other screen reads the cases:** a case replaces the imported follow-up row for the same survey, so Detractors, Follow-up Aging (and its SM responsiveness), the VOC Hub, Command Center and the Daily Pulse use the in-app tracker.
+- **Presentation mode** hides the SM and SM email columns and Email SM.
+
+`src/domain/tracker.ts` (types, statuses, business days), `src/analytics/tracker.ts` (logging, editing, roster, KPIs, merge, export), `src/pages/DetractorTracker.tsx`; tested in `src/analytics/tracker.test.ts`.
+
+**Intake clean-up.** Each Medallia or Tracker survey import reports what it tidied: region text read as numbers (“Region 4” → R4), market text read as numbers (“Market 0892” → 892), duplicate Survey ID rows dropped, and comments that start with = + - or @ kept as text.
 
 ## Follow-up Aging
 
 **Follow-up Aging** (Report) answers how long detractors stay open and which stores reach members fastest, over the last 4 or 13 weeks or the fiscal year to date (the filters apply).
 
-- **Cards:** open cases, overdue (past Follow-up Due, or 48+ hours without one), % contacted, and median days to contact with the share contacted within 2 days.
+- **Cards:** open cases, overdue (past Follow-up Due: the tracker's date, else survey date + 2 business days), % contacted, and median days to contact with the share contacted within 2 days.
 - **Open cases by age:** 0–2, 3–7, 8–14, 15–30 and 31+ days, split into *Not logged* (no row on the Tracker's Detractors tab), *No follow-up recorded* and *Email only*.
 - **Responsiveness** by store, district or region: detractors, logged, % contacted, open, overdue, oldest open case and median days to contact. Most overdue first. Grouped by store, it shows the store's SM.
 - **Open cases, oldest first**, with the SM and **Email SM**.
@@ -382,7 +404,7 @@ Each comparison says whether the gap is bigger than 2 standard errors ("bigger t
       - LTR detractor budget: how many more 0–8s the projected week can absorb at 93 vs how many a normal rest of the week brings (same projection as the Insights outlook), and the theme to watch
       - subscription pace and momentum
       - today's appointments from the appointment file, or a note that none is loaded
-      - operational items: damage, overdue 48-hour follow-ups, no-shows
+      - operational items: damage, overdue follow-ups (past the due date), no-shows
   - **Fridays** add a **Week recap** for Saturday through Thursday:
     - LTR vs the same days last week and vs 93
     - how many more detractors today can take and still finish at 93
@@ -420,7 +442,7 @@ npm i https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz && npm test && npm run
 - Colour appears only when n ≥ the “No trend” threshold (default 5). Heat cells use a blue/orange diverging scale centred on the benchmark, and every cell also says “above”/“below”.
 - Attributes use per-survey answers when loaded (so geography filters apply); otherwise the Medallia Analytics weekly values (company-wide only).
 - Charts never use two y-scales: the n panel under the LTR line has its own axis.
-- A detractor is “overdue” when there is no documented SM contact 48+ hours after the survey date.
+- A detractor is “overdue” when there is no documented SM contact after its Follow-up Due date (survey date + 2 business days, Saturdays and Sundays skipped, unless the case sets another date).
 
 ## Demo data
 
@@ -499,9 +521,10 @@ Evidence for each item in the brief's checklist. `unit` = Vitest (`npm test`); `
 | LTR Slide exports: combo chart on a secondary axis, drivers chart, talk track + back pocket, no comment parts, PNG 3840×2160 | ✅ | e2e |
 | Insights: evidence-gated team cards, friction in 9–10s, store concentration, survey-day effect, week outlook (backtested) | ✅ | unit `analytics/insights.test.ts`, e2e |
 | Daily Pulse: prompt structure, ≤ 2 minutes, Friday week recap, numbers verified on every day of a month | ✅ | unit `writing/pulse.test.ts`, e2e |
+| Detractor Tracker: inbox, Log all, Contacted On → contacted, copy rows in the Tracker's column order; merge, business-day due, export order | ✅ | unit `analytics/tracker.test.ts`, e2e |
 | Detractors › Email SM: score, customer, phone, associate, Job ID, exact quote, Customer Information list; copies formatted HTML + plain text | ✅ | unit `writing/smEmail.test.ts`, e2e |
 | Phone layout: every screen fits an iPhone with no sideways scrolling; menu drawer; full-screen slide | ✅ | e2e `e2e/phone.cjs` |
-| WCAG AA contrast, light and dark (axe) | ✅ | a11y: 15 screens × 2 themes, **no violations of any severity** |
+| WCAG AA contrast, light and dark (axe) | ✅ | a11y: 16 screens × 2 themes, **no violations of any severity** |
 | No console errors/warnings; strict TS; lint; tests | ✅ | e2e console check; `npm run typecheck`, `npm run lint`, `npm test` |
 | `npm run build` → one HTML file that opens offline and shows the demo data | ✅ | e2e (file://); startup ≈ 0.3 s |
 | README with setup, weekly workflow, changing business rules | ✅ | this file |

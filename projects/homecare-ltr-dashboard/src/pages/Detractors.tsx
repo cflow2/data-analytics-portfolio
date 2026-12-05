@@ -247,7 +247,7 @@ export function Detractors() {
           )}>
             {v.rows.filter((r) => r.overdue).length === 0 ? <p className="text-sm text-muted">Every FW{data.week.fw} detractor has documented SM contact.</p> : (
               <>
-                <p className="mb-2 text-sm"><strong className="text-surveys">{v.rows.filter((r) => r.overdue).length}</strong> detractor(s) have no documented SM contact 48+ hours after the survey.</p>
+                <p className="mb-2 text-sm"><strong className="text-surveys">{v.rows.filter((r) => r.overdue).length}</strong> detractor(s) have no documented SM contact and are past their Follow-up Due date (survey date + 2 business days unless the tracker sets another).</p>
                 <ul className="space-y-1 text-sm tnum">
                   {v.rows.filter((r) => r.overdue).map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">

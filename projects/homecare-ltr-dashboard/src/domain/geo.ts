@@ -12,6 +12,13 @@ export function normalizeRegion(raw: unknown): string {
   return m ? `R${+m[1]}` : s;
 }
 
+/** Market (district) as a number: "Market 0892", "MKT 892" or 892 → "892"; anything else is kept as written. */
+export function normalizeMarket(raw: unknown): string {
+  const s = String(raw ?? '').trim().replace(/\.0+$/, '');
+  const m = /^(?:market|mkt|m)?\s*#?\s*0*(\d{1,5})$/i.exec(s);
+  return m ? m[1] : s;
+}
+
 /** Store numbers are 4 digits, zero-padded: "123" → "0123". */
 export function normalizeStoreNo(raw: unknown): string {
   let s = String(raw ?? '').trim().replace(/^#/, '').replace(/\.0+$/, '');

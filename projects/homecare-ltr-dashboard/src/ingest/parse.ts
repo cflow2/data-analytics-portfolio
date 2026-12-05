@@ -6,7 +6,7 @@ import * as XLSX from 'xlsx';
 import Papa from 'papaparse';
 import { fiscalMonth, fiscalQuarter, fiscalWeek, fiscalWeekInYear, weekEnd, weekStart } from '@/lib/fiscal';
 import { expectedScore100 } from '@/lib/ltr';
-import { normalizeRegion, normalizeStoreNo, parseStoreName } from '@/domain/geo';
+import { normalizeMarket, normalizeRegion, normalizeStoreNo, parseStoreName } from '@/domain/geo';
 import { ATTRIBUTES } from '@/domain/attributes';
 import type {
   AppointmentRecord, AttributeKey, AttributeWeekly, FollowUpRecord, LeadRecord, MedalliaTopic, SubscriptionDay, SubscriptionSnapshot, SubscriptionWeek, OriginalText, StoreRecord, SurveyRecord, SurveySource,
@@ -152,6 +152,8 @@ function buildSurveys(ctx: Ctx, rows: unknown[][], map: Record<string, number>, 
   r.scoreMismatches = [];
   r.fwMismatches = 0;
   r.noScore = 0;
+  // intake clean-up counts (reported on the import card)
+  const clean = { region: 0, market: 0, dupes: 0, formula: 0 };
   for (const row of rows) {
     if (rowIsBlank(row) || noContent(row, map, ['surveyId', 'ltr', 'comment'])) continue;
     r.rowsRead++;
@@ -173,8 +175,12 @@ function buildSurveys(ctx: Ctx, rows: unknown[][], map: Record<string, number>, 
       occurrence.set(base, n);
       id = n === 1 ? base : `${base}-${n}`;
     }
-    if (seen.has(id)) { drop(r, 'Duplicate survey ID in file'); continue; }
+    if (seen.has(id)) { drop(r, 'Duplicate survey ID in file'); clean.dupes++; continue; }
     seen.add(id);
+    // Text that starts like a formula (= + - @) is only ever read as text; it's guarded again on export.
+    if (/^[=+\-@]/.test(rawComment)) clean.formula++;
+    const rawRegion = get(row, map, 'region');
+    if (typeof rawRegion === 'string' && rawRegion.trim() && /\D/.test(rawRegion.trim()) && normalizeRegion(rawRegion) !== rawRegion.trim()) clean.region++;
     const { text, uncertain } = doRedact(ctx, id, 'comment', rawComment);
     const rec: SurveyRecord = {
       id, source, fw: dw.fw, date: dw.date, storeNo, region: normalizeRegion(get(row, map, 'region')),
@@ -188,7 +194,9 @@ function buildSurveys(ctx: Ctx, rows: unknown[][], map: Record<string, number>, 
     if (division) rec.division = division;
     const topics = cellText(get(row, map, 'topics'));
     if (topics) rec.topics = topics.split(/,\s*(?=[A-Z][^,]* - )/).map((x) => x.trim()).filter(Boolean);
-    const market = cellText(get(row, map, 'market'));
+    const rawMarket = cellText(get(row, map, 'market'));
+    const market = normalizeMarket(rawMarket);
+    if (market && market !== rawMarket) clean.market++;
     if (market) rec.market = market;
     const appt = cellText(get(row, map, 'appointmentId'));
     if (appt) rec.appointmentId = appt;
@@ -216,7 +224,19 @@ function buildSurveys(ctx: Ctx, rows: unknown[][], map: Record<string, number>, 
     r.rowsKept++;
     out.push(rec);
   }
+  const notes = intakeNotes(clean);
+  if (notes) (r.info ??= []).push(notes);
   return out;
+}
+
+/** One line for the import card: what the intake clean-up changed (nothing when the file was already clean). */
+export function intakeNotes(c: { region: number; market: number; dupes: number; formula: number }): string {
+  const parts: string[] = [];
+  if (c.region) parts.push(`${c.region} region name(s) read as numbers (e.g. "Region 4" → R4)`);
+  if (c.market) parts.push(`${c.market} market name(s) read as numbers`);
+  if (c.dupes) parts.push(`${c.dupes} duplicate Survey ID row(s) dropped`);
+  if (c.formula) parts.push(`${c.formula} comment(s) starting with = + - or @ kept as text`);
+  return parts.length ? `Intake clean-up: ${parts.join('; ')}.` : '';
 }
 
 function buildFollowups(baseCtx: Ctx, rows: unknown[][], map: Record<string, number>): FollowUpRecord[] {
@@ -645,6 +665,8 @@ export function resolvePeriodColumns(header: unknown[], refDate: ISODate, fyStar
     if (mm) {
       const mi = MONTHS.indexOf(mm[1].slice(0, 3).toLowerCase());
       const yr = mm[2].length === 2 ? 2000 + Number(mm[2]) : Number(mm[2]);
+      // "Market 0892" is not March of year 892
+      if (mi < 0 || yr < 2000 || yr > 2100) return;
       const first = `${yr}-${String(mi + 1).padStart(2, '0')}-01`;
       const next = mi === 11 ? `${yr + 1}-01-01` : `${yr}-${String(mi + 2).padStart(2, '0')}-01`;
       periods.push({ col, fw: fiscalWeek(first, fyStart), date: first, end: addDays(next, -1), month: true });
