@@ -138,6 +138,17 @@ export function demoFiles(d: DemoData = generateDemoData()): DemoFile[] {
     ]]]),
   });
 
+  // 6b. Leads export (Looker-style, one row per lead) as exported on the morning of Mon Nov 9
+  files.push({
+    name: 'leads - 2026-11-09T101500.000.xlsx',
+    data: book([['Export', [
+      ['Appointment Date', 'Lead Create Date', 'Region', 'District', 'Store', 'Store Name', 'Associate ID', 'Appointment Type', 'Appointment ID', 'Job ID', 'Category', 'Sub Category', 'Sale Conversion', 'Eligibility', 'Contest Eligible', 'Converted Date', 'Converted Sales'],
+      ...d.leads.map((l) => [dateCell(l.apptDate ?? l.date), dateCell(l.date), Number(l.region.slice(1)) || l.region, l.district, Number(l.storeNo), l.storeName, l.associateId, l.apptType, l.appointmentId, l.jobId, l.category, l.subCategory,
+        l.converted ? 1 : 0, l.eligibility, l.contestEligible, l.convertedDate ? dateCell(l.convertedDate) : '', l.sales]),
+      ['Applied filters:\nFiscal_Year is not 2025'],
+    ]]]),
+  });
+
   // 7. Detractor follow-up file for FW40
   files.push({
     name: 'FW40_DEMO.xlsx',

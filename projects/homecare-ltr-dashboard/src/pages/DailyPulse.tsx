@@ -95,6 +95,7 @@ export function DailyPulse() {
           </div>
 
           <SubsCard f={f} />
+          <LeadsCard f={f} />
 
           <Card title={`${f.isFriday ? 'Pulse + week recap' : 'Pulse script'} · ${words} words (~${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')})`} actions={!presentation && (
             <>
@@ -131,12 +132,35 @@ export function DailyPulse() {
   );
 }
 
+/** Product leads created in the pulse period and week to date (HomeCare+ leads export). */
+function LeadsCard({ f }: { f: PulseFacts }) {
+  const l = f.leads;
+  if (!l) return null;
+  const sp = l.samePointLastWeek;
+  const delta = sp ? l.wtd.leads - sp.leads : null;
+  return (
+    <Card title={`Leads · FW${l.fw} day ${l.days}`} actions={<Link to="/subscriptions" className="text-xs font-medium text-calls underline">Subscriptions screen</Link>}>
+      <div className="grid grid-cols-4 gap-3 text-sm tnum">
+        <div><div className="text-xs text-muted">{f.periodLabel.startsWith('the weekend') ? 'Over the weekend' : 'Yesterday'}</div>
+          {l.period ? <><div className="font-display text-2xl font-semibold">{l.period.leads}</div><div className="text-xs text-muted">{l.period.byCategory.slice(0, 2).map((c) => `${c.category} ${c.leads}`).join(' · ') || 'No leads'}</div></>
+            : <p className="text-xs text-surveys">The leads export covers through {l.through}. Load today’s export.</p>}</div>
+        <div><div className="text-xs text-muted">FW{l.fw} to date</div><div className="font-display text-2xl font-semibold">{l.wtd.leads}</div><div className="text-xs text-muted">{l.priorWeekFull ? `FW${l.fw - 1}: ${l.priorWeekFull.leads} (full week)` : ''}</div></div>
+        <div><div className="text-xs text-muted">Same point last week</div>
+          {sp ? <><div className="font-display text-2xl font-semibold">{sp.leads}</div><div className={cx('text-xs', delta! < 0 ? 'text-surveys' : 'text-grow')}>{delta === 0 ? 'Even' : `${delta! > 0 ? '▲' : '▼'} ${Math.abs(delta!)}`} this week</div></> : <p className="text-xs text-muted">—</p>}</div>
+        <div><div className="text-xs text-muted">Fiscal year to date</div><div className="font-display text-2xl font-semibold">{l.fytd.leads.toLocaleString('en-US')}</div>
+          <div className="text-xs text-muted">{l.fytd.converted} converted ({l.fytd.leads ? Math.round((100 * l.fytd.converted) / l.fytd.leads) : 0}%) · ${Math.round(l.fytd.sales).toLocaleString('en-US')}</div></div>
+      </div>
+      <p className="mt-2 text-xs text-muted">By Lead Create Date. Data through {l.through ?? 'the latest export'}. Conversions come in later, so recent weeks convert less.</p>
+    </Card>
+  );
+}
+
 /** Subscriptions sold in the pulse period, fiscal week to date and vs the same point last week (from the subscription exports). */
 function SubsCard({ f }: { f: PulseFacts }) {
   const s = f.subs;
   if (!s) return (
     <Card title="Subscriptions">
-      <p className="text-sm text-muted">No subscription export covers {f.periodLabel}. Upload the daily HomeCare+ subscription export (store × week, YTD) on the Data Manager. Upload it every morning: “yesterday” is worked out from the difference between consecutive exports.</p>
+      <p className="text-sm text-muted">No subscription data covers {f.periodLabel}. Upload the HomeCare+ raw transactions export (raw_transactions.xlsx) on the Data Manager: it gives subscriptions sold each day, so one file a morning is enough. The store × week subscription export still works too.</p>
     </Card>
   );
   const sp = s.samePointLastWeek;
@@ -155,7 +179,7 @@ function SubsCard({ f }: { f: PulseFacts }) {
       </div>
       <PaceLine s={s} />
       {s.stale && <p className="mt-2 text-xs text-surveys">The latest subscription export covers through {s.snap.through}, not {f.to}.</p>}
-      <p className="mt-2 text-xs text-muted">Net of cancellations. Data through {s.snap.through} (export {s.snap.id.replace('T', ' ').slice(0, 16)}).</p>
+      <p className="mt-2 text-xs text-muted">Net of cancellations. Data through {s.snap.through} ({s.snap.id.startsWith('tx:') ? 'raw transactions export' : `export ${s.snap.id.replace('T', ' ').slice(0, 16)}`}).</p>
     </Card>
   );
 }

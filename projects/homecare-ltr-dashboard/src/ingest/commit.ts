@@ -2,7 +2,7 @@
 import { todayISO, type ISODate } from '@/lib/dates';
 import { db as defaultDb, type HomeCareDB } from '@/db/db';
 import { countsForLtr, isTrackerRecord } from '@/domain/survey';
-import type { FollowUpRecord, OriginalText, StoreRecord, SurveyRecord } from '@/domain/types';
+import type { FollowUpRecord, OriginalText, StoreRecord, SubscriptionWeek, SurveyRecord } from '@/domain/types';
 import { normalizeApptId, textKey } from './normalize';
 import type { FollowUpCheck, ParsedFile, TopicMeta, ValidationReport } from './types';
 import { surveyDivision } from '@/analytics/ltr';
@@ -302,7 +302,28 @@ export async function commitParsed(parsed: ParsedFile, opts: CommitOptions = {})
     report.unmappedStores = (await database.stores.toArray()).filter((s) => !s.district).map((s) => s.storeNo).sort();
   }
 
-  if (b.subscriptionWeeks?.length) {
+  if (b.leads?.length) {
+    // The leads export is year to date: it replaces the stored (non-demo) leads.
+    await database.leads.filter((l) => !l.demo).delete();
+    await database.leads.bulkPut(b.leads);
+    if (b.leadsThrough) await database.kv.put({ key: 'leadsThrough', value: b.leadsThrough });
+  }
+  if (b.kind === 'transactions' && b.subscriptionWeeks?.length) {
+    // Raw transactions: sales by day, plus weekly sales merged into the store-weeks. Appointment counts and
+    // store geography from the subscription export are kept; only the sales fields are updated.
+    if (b.subscriptionDays?.length) await database.subscriptionDays.bulkPut(b.subscriptionDays);
+    if (b.subscriptionSnapshots?.length) await database.subscriptionSnapshots.bulkPut(b.subscriptionSnapshots);
+    const existing = await database.subscriptionWeeks.bulkGet(b.subscriptionWeeks.map((w) => w.id));
+    const stores = new Map<string, SubscriptionWeek>();
+    await database.subscriptionWeeks.each((w) => { if (!w.demo && (w.region || w.storeName) && !stores.has(w.storeNo)) stores.set(w.storeNo, w); });
+    const merged = b.subscriptionWeeks.map((w, i) => {
+      const old = existing[i];
+      if (old && !old.demo) return { ...old, subs: w.subs, online: w.online, instore: w.instore, revenue: w.revenue };
+      const g = stores.get(w.storeNo);
+      return g ? { ...w, storeName: g.storeName, storeSet: g.storeSet || w.storeSet, division: g.division, region: g.region, district: g.district } : w;
+    });
+    await database.subscriptionWeeks.bulkPut(merged);
+  } else if (b.subscriptionWeeks?.length) {
     // The export is year-to-date: it replaces the stored weeks for its fiscal year.
     const fys = [...new Set(b.subscriptionWeeks.map((w) => w.fy))];
     await database.subscriptionWeeks.where('fy').anyOf(fys).filter((w) => !w.demo).delete();

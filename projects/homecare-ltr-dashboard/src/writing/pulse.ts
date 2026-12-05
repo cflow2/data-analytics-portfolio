@@ -12,7 +12,8 @@ import { ltrSummary, type LtrSummary } from '@/lib/ltr';
 import type { SurveyRecord } from '@/domain/types';
 import { ltrSurveys } from '@/analytics/ltr';
 import { detractorRows } from '@/analytics/detractors';
-import { subsPulse, type SubsPulse, type SubsGeo } from '@/analytics/subscriptions';
+import { inGeo, storeIndex, subsPulse, type SubsPulse, type SubsGeo } from '@/analytics/subscriptions';
+import { categoryText, leadsPulse, type LeadsPulse } from '@/analytics/leads';
 import { extractNumbers } from './verify';
 import { weekOutlook, type WeekOutlook } from '@/analytics/insights';
 
@@ -87,6 +88,8 @@ export interface PulseFacts {
   watch: string;
   /** subscriptions from the latest subscription export covering the period; null when none is loaded */
   subs: SubsPulse | null;
+  /** product leads created in the period and week to date; null when no leads export is loaded */
+  leads: LeadsPulse | null;
   hasData: boolean;
 }
 
@@ -227,6 +230,16 @@ export function pulseFacts(ds: Dataset, date: ISODate, benchmark = 93, fyStart?:
   else if (wtdS.pct !== null && wtdS.pct < benchmark) watch = `FW${fw} is at ${wtdS.pct.toFixed(1)}% so far, below ${benchmark}.`;
 
   const subs = subsPulse(ds.subscriptionSnapshots ?? [], ds.subscriptionWeeks ?? [], p.from, p.to, geo, fyStart);
+  // Leads, filtered like subscriptions: the store's geography from the subscription export, else the lead's own region/district.
+  const geoOn = !!(geo.division || geo.region || geo.district || geo.store);
+  const sIdx = storeIndex(ds.subscriptionWeeks ?? []);
+  const leadKeep = (l: { storeNo: string; region: string; district: string }) => {
+    if (!geoOn) return true;
+    const info = sIdx.get(l.storeNo);
+    if (info) return inGeo(info, geo, (n) => ds.stores.get(n)?.district ?? undefined);
+    return (!geo.store || l.storeNo === geo.store) && (!geo.region || l.region === geo.region) && (!geo.district || l.district === geo.district) && !geo.division;
+  };
+  const leads = leadsPulse((ds.leads ?? []).filter(leadKeep), p.from, p.to, ds.leadsThrough ?? null, fyStart);
   return {
     date, meeting: { fw: fiscalWeek(date, fyStart), day: diffDays(date, weekStart(fiscalWeek(date, fyStart), fyStart)) + 1 }, isFriday: weekday(date) === 5,
     from: p.from, to: p.to, periodLabel: p.label, surveys, period: sum(surveys), prevDay,
@@ -239,7 +252,7 @@ export function pulseFacts(ds: Dataset, date: ISODate, benchmark = 93, fyStart?:
     storeNames: new Map([...ds.stores.values()].map((st) => [st.storeNo, storeCity(st.storeNo, ds.stores)] as const).filter(([, v]) => !!v)),
     damage, wtd, fytd, outlook: weekOutlook(ltr.filter((s) => s.date <= p.to), fw, p.to, benchmark, fyStart), last4, trend: trendOf(last4), promoterHighlights, associateStars, associatesLoaded: (ds.appointments?.size ?? 0) > 0,
     periodCauses, periodUntagged: dets.length - periodCauses.reduce((a, t) => a + t.count, 0), wtdCauses, emerging, missed, overdue, appointmentsToday,
-    regionsBelow, benchmark, watch, subs, hasData: surveys.length > 0 || !!subs,
+    regionsBelow, benchmark, watch, subs, leads, hasData: surveys.length > 0 || !!subs || !!leads,
   };
 }
 
@@ -353,7 +366,7 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
   const subs = sec('Subscriptions');
   if (!S) add(subs, 1, 'No subscription export is loaded for this period, so subscriptions aren’t included.');
   else {
-    add(subs, 1, `${S.period ? `${when} we finished with **${n(S.period.subs)} net new subscriptions** (${n(S.period.instore)} in store), bringing` : `The ${whenLower} figure needs the previous day’s export. That brings`} FW${S.fw} to **${n(S.wtd.subs)}** and the fiscal year to **${n(S.fyTotal)}**.`);
+    add(subs, 1, `${S.period ? `${when} we finished with **${n(S.period.subs)} net new subscriptions** (${n(S.period.instore)} in store), bringing` : `The ${whenLower} figure needs the raw transactions export (or the previous day’s subscription export). That brings`} FW${S.fw} to **${n(S.wtd.subs)}** and the fiscal year to **${n(S.fyTotal)}**.`);
     const pc = S.pace;
     if (pc.beaten) add(subs, 1, `We’ve **already passed** FW${pc.priorWeek}’s ${n(pc.priorTotal)}.`);
     else {
@@ -369,6 +382,16 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
       const a = (100 * S.wtd.instore) / S.wtd.subs, b = (100 * S.priorWeekFull.instore) / S.priorWeekFull.subs;
       if (Math.abs(a - b) >= 3) add(subs, 3, `In-store share is ${n(a, `${Math.round(a)}%`)} this week, ${a > b ? 'up' : 'down'} from ${n(b, `${Math.round(b)}%`)} in FW${S.fw - 1}.`);
     }
+  }
+  const L = f.leads;
+  if (L && !f.isFriday) {
+    const sp = L.samePointLastWeek;
+    const vs = sp ? `, ${L.wtd.leads === sp.leads ? 'the same as' : L.wtd.leads > sp.leads ? `up from ${n(sp.leads)} at` : `down from ${n(sp.leads)} at`} the same point last week` : '';
+    if (L.period) add(subs, 1, L.period.leads
+      ? `RedVest Associates created **${plural(L.period.leads, 'lead')}** ${whenLower} (${categoryText(L.period.byCategory)}), bringing FW${L.fw} to **${n(L.wtd.leads)}**${vs}.`
+      : `No new leads ${whenLower}; FW${L.fw} has **${n(L.wtd.leads)}** so far${vs}.`);
+    else add(subs, 3, `Leads: FW${L.fw} has **${n(L.wtd.leads)}** through ${L.through}; load today’s leads export for ${whenLower}.`);
+    if (L.fytd.leads >= 20) add(subs, 3, `Fiscal year to date, ${n(Math.round((100 * L.fytd.converted) / L.fytd.leads), `${Math.round((100 * L.fytd.converted) / L.fytd.leads)}%`)} of ${n(L.fytd.leads)} leads have converted to a sale.`);
   }
 
   // Detractor budget for the rest of the week: what the projected week can absorb at the benchmark vs what a normal finish brings.
@@ -397,6 +420,8 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
         : `Subscriptions: **${n(S.wtd.subs)}** this week against ${n(S.pace.priorTotal)} for all of FW${S.pace.priorWeek}.`);
       if (S.topInstore.length) add(r, 3, `Top in-store stores this week: ${S.topInstore.slice(0, 3).map(storeLeader).join(', ')}.`);
     }
+    const L = f.leads;
+    if (L && L.wtd.leads) add(r, 2, `Leads: **${n(L.wtd.leads)}** this week${L.priorWeekFull ? ` against ${n(L.priorWeekFull.leads)} in FW${L.fw - 1}` : ''}, mostly ${categoryText(L.wtd.byCategory, 2)}.`);
   }
 
   // Things to watch today

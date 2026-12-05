@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import type { EChartsOption } from 'echarts';
 import { useWeekData } from '@/data/useWeekData';
 import { SCREENS } from '@/screens';
-import { averageLine, inGeo, storeIndex, subsLtrInsights, subsPulse, topInstoreStores, weeklySubs, type Comparison } from '@/analytics/subscriptions';
+import { averageLine, dailySubs, inGeo, storeIndex, subsLtrInsights, subsPulse, topInstoreStores, weeklySubs, type Comparison } from '@/analytics/subscriptions';
 import { PaceLine } from '@/components/subs/PaceLine';
+import { LeadsSection } from '@/components/subs/LeadsSection';
 import { districtFor } from '@/analytics/ltr';
 import { Chart, useBaseOption } from '@/components/charts/Chart';
 import { useChartTokens } from '@/components/charts/tokens';
@@ -56,7 +57,8 @@ export function Subscriptions() {
     const pulse = snap ? subsPulse(ds.subscriptionSnapshots, ds.subscriptionWeeks, snap.through, snap.through, geo) : null;
     const live = pulse && pulse.fw === lastFw ? pulse : null;
     const insights = subsLtrInsights(filtered ? ds.subscriptionWeeks.filter((w) => keep(w.storeNo)) : ds.subscriptionWeeks, data.ltr, fy);
-    return { fy, rows, lastFw, snap, live, ytd, sets: [...sets].sort((a, b) => b[1].subs - a[1].subs), insights, keep, filtered, districtOf: (n: string) => districtFor(n, ds.stores) };
+    const daily = dailySubs(ds.subscriptionDays, filtered ? keep : undefined, 35);
+    return { fy, rows, lastFw, snap, live, daily, ytd, sets: [...sets].sort((a, b) => b[1].subs - a[1].subs), insights, keep, filtered, districtOf: (n: string) => districtFor(n, ds.stores) };
   }, [data]);
 
   const top = useMemo(() => {
@@ -66,7 +68,7 @@ export function Subscriptions() {
   }, [data, v, win]);
 
   if (!data || !v) {
-    return <><PageHeader title={sc.title} subtitle={sc.subtitle} /><PageGate screen={sc} loading={loading} error={error} empty={!loading && !!data} emptyTitle="No subscription export loaded">{null}</PageGate></>;
+    return <><PageHeader title={sc.title} subtitle={sc.subtitle} /><PageGate screen={sc} loading={loading} error={error} empty={!loading && !!data} emptyTitle="No subscription data loaded">{null}</PageGate></>;
   }
   const r = v.rows;
   const last = r[r.length - 1], prev = r[r.length - 2];
@@ -97,6 +99,20 @@ export function Subscriptions() {
     yAxis: { type: 'value', name: 'Surveys per 100 appointments', nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted }, splitLine: { lineStyle: { color: t.grid } } },
     series: [{ type: 'line', data: r.map((x) => (x.appts ? Math.round((100 * x.surveys) / x.appts) : null)), lineStyle: { color: t.calls, width: 2 }, itemStyle: { color: t.calls }, symbolSize: 5, connectNulls: true }],
   });
+  const dly = v.daily;
+  const dayLabel = (d: string) => { const dt = new Date(`${d}T00:00:00`); return `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()]} ${dt.getMonth() + 1}/${dt.getDate()}`; };
+  const dailyOption: EChartsOption = base({
+    grid: { left: 48, right: 16, top: 24, bottom: 36 },
+    tooltip: { trigger: 'axis', formatter: (ps) => { const i = (Array.isArray(ps) ? ps[0] : ps).dataIndex as number; const x = dly[i]; return `<b>${dayLabel(x.date)}</b> (${x.date})<br/>${x.net.toLocaleString('en-US')} net subscriptions<br/>${x.sales.toLocaleString('en-US')} sold · ${x.returns.toLocaleString('en-US')} returned<br/>In store ${x.instore} · Online ${(x.net - x.instore).toLocaleString('en-US')}`; } },
+    legend: { bottom: 0, data: ['Online', 'In store', 'Returns'], textStyle: { color: t.muted } },
+    xAxis: { type: 'category', data: dly.map((x) => dayLabel(x.date)), axisTick: { show: false }, axisLabel: { color: t.muted } },
+    yAxis: { type: 'value', name: 'Subscriptions', nameTextStyle: { color: t.muted }, axisLabel: { color: t.muted }, splitLine: { lineStyle: { color: t.grid } } },
+    series: [
+      { name: 'Online', type: 'bar', stack: 'd', data: dly.map((x) => x.net - x.instore), itemStyle: { color: t.calls } },
+      { name: 'In store', type: 'bar', stack: 'd', data: dly.map((x) => x.instore), itemStyle: { color: t.surveys } },
+      { name: 'Returns', type: 'line', data: dly.map((x) => x.returns), symbolSize: 4, lineStyle: { color: t.alert, width: 1.5 }, itemStyle: { color: t.alert } },
+    ],
+  });
   const ins = v.insights;
   type TopRow = (typeof top)[number];
   const cols: Col<TopRow>[] = [
@@ -113,11 +129,11 @@ export function Subscriptions() {
     <>
       <PageHeader title={sc.title} subtitle={sc.subtitle} />
       <div className="space-y-3">
-        <p className="text-xs text-muted">FY{v.fy} subscription export{v.snap ? `, data through ${v.snap.through}` : ''}. Net = after cancellations and refunds. {v.filtered ? 'Filtered by the geography above.' : ''}</p>
+        <p className="text-xs text-muted">FY{v.fy} subscriptions{v.snap ? `, data through ${v.snap.through}` : ''}{v.daily.length ? ' (raw transactions)' : ''}. Net = after cancellations and refunds. {v.filtered ? 'Filtered by the geography above.' : ''}</p>
         <div className="grid grid-cols-4 gap-3">
           <KpiCard label={`FW${v.lastFw} to date`} value={last ? last.subs.toLocaleString('en-US') : '—'} sub={last && prev ? `${last.instore} in store · FW${prev.fw}: ${prev.subs.toLocaleString('en-US')} (full week)` : undefined} />
           <KpiCard label={`FYTD net subscriptions`} value={v.ytd.subs.toLocaleString('en-US')} sub={`${v.ytd.instore.toLocaleString('en-US')} in store (${v.ytd.subs ? Math.round((100 * v.ytd.instore) / v.ytd.subs) : 0}%)`} />
-          <KpiCard label="Completed appointments FYTD" value={v.ytd.appts.toLocaleString('en-US')} sub={`${(v.ytd.subs / Math.max(1, v.ytd.appts)).toFixed(2)} new subscriptions per completed appointment`} />
+          <KpiCard label="Completed appointments FYTD" value={v.ytd.appts ? v.ytd.appts.toLocaleString('en-US') : '—'} sub={v.ytd.appts ? `${(v.ytd.subs / v.ytd.appts).toFixed(2)} new subscriptions per completed appointment` : 'Needs the store × week subscription export (completed appointments)'} />
           <KpiCard label="Surveys per 100 appointments" value={v.ytd.appts ? `${Math.round((100 * v.ytd.surveys) / v.ytd.appts)}` : '—'} sub={`${v.ytd.surveys.toLocaleString('en-US')} surveys ÷ ${v.ytd.appts.toLocaleString('en-US')} appointments, FYTD`} />
         </div>
 
@@ -129,9 +145,18 @@ export function Subscriptions() {
           table={{ columns: ['Week', 'Net subscriptions', 'Online', 'In store', avgName, 'Below average', 'Revenue', 'Completed appointments', 'Surveys', 'LTR %'], rows: r.map((x, i) => [`FW${x.fw}${avg[i].partial ? ' (to date)' : ''}`, x.subs, x.online, x.instore, avg[i].avg === null ? null : Math.round(avg[i].avg!), avg[i].below ? 'Yes' : '', Math.round(x.revenue), x.appts, x.surveys, x.surveys ? Number(((100 * x.promoters) / x.surveys).toFixed(1)) : null]) }} />
         <p className="-mt-1 text-xs text-muted">Red bars: weeks below the {avgName.toLowerCase()} ({belowCount} of {avg.filter((a) => !a.partial).length} completed weeks). {avgMode === 'fytd' ? 'The line is the average of all completed weeks up to each week.' : 'The line is the average of the last 4 completed weeks.'} The week in progress is faded and judged by its projected total; it never moves the line.</p>
 
+        {dly.length > 0 && (
+          <Chart title="Net subscriptions by day" option={dailyOption} height={260}
+            ariaLabel={`Net HomeCare+ subscriptions per business day, ${dly[0].date} to ${dly[dly.length - 1].date}, online and in store, with returns`}
+            table={{ columns: ['Business date', 'Net subscriptions', 'Sold', 'Returned', 'In store', 'Online', 'Revenue'], rows: dly.map((x) => [x.date, x.net, x.sales, x.returns, x.instore, x.net - x.instore, Math.round(x.revenue)]) }} />
+        )}
+        {dly.length > 0 && <p className="-mt-1 text-xs text-muted">From the raw transactions export, by business date (BUS_DT). Bars are net of returns; the red line is returns (cancellations/refunds) that day.</p>}
+
         <Card title={`Most in-store subscriptions · ${winLabel}`} actions={<Segmented label="Window" value={win} onChange={setWin} options={[{ value: 'week', label: `FW${v.lastFw}` }, { value: '4', label: '4 weeks' }, { value: 'fytd', label: 'FYTD' }]} />}>
           <DataTable rows={top} columns={cols} getRowId={(x) => x.storeNo} exportName={`In-store_subscriptions_${winLabel.replace(/[^\w-]+/g, '_')}`} maxHeight={420} initialSort={[{ id: 'instore', desc: true }]} empty="No in-store subscriptions in this window." />
         </Card>
+
+        <LeadsSection leads={v.filtered ? data.ds.leads.filter((l) => v.keep(l.storeNo)) : data.ds.leads} appointments={data.ds.appointments} through={data.ds.leadsThrough} />
 
         <Card title="Subscriptions and LTR">
           <div className="space-y-4">

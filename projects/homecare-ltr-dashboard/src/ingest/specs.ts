@@ -164,6 +164,46 @@ export const SPECS: KindSpec[] = [
     ],
   },
   {
+    // HomeCare+ leads: product leads RedVest Associates create on visits, one row per lead, with the day it was created.
+    kind: 'leads', label: 'HomeCare+ leads (one row per lead)', fileHint: /lead/i,
+    fields: [
+      { key: 'leadDate', label: 'Lead Create Date', required: true, aliases: ['lead create date', 'lead created date', 'lead date'] },
+      { key: 'category', label: 'Category', required: true, aliases: ['category', 'lead category'] },
+      { key: 'storeNo', label: 'Store', required: true, aliases: ['store', 'store #', 'store number'] },
+      { key: 'converted', label: 'Sale Conversion', required: true, aliases: ['sale conversion', 'converted'] },
+      { key: 'subCategory', label: 'Sub Category', required: false, aliases: ['sub category', 'subcategory'] },
+      { key: 'apptDate', label: 'Appointment Date', required: false, aliases: ['appointment date'] },
+      { key: 'apptId', label: 'Appointment ID', required: false, aliases: ['appointment id'] },
+      { key: 'jobId', label: 'Job ID', required: false, aliases: ['job id'] },
+      { key: 'apptType', label: 'Appointment Type', required: false, aliases: ['appointment type'] },
+      { key: 'associateId', label: 'Associate ID', required: false, aliases: ['associate id'] },
+      { key: 'storeName', label: 'Store Name', required: false, aliases: ['store name'] },
+      { key: 'region', label: 'Region', required: false, aliases: ['region'] },
+      { key: 'district', label: 'District', required: false, aliases: ['district'] },
+      { key: 'eligibility', label: 'Eligibility', required: false, aliases: ['eligibility'] },
+      { key: 'contest', label: 'Contest Eligible', required: false, aliases: ['contest eligible'] },
+      { key: 'convertedDate', label: 'Converted Date', required: false, aliases: ['converted date'] },
+      { key: 'sales', label: 'Converted Sales', required: false, aliases: ['converted sales'] },
+    ],
+  },
+  {
+    // Raw HomeCare+ transactions (one row per sale or return). Gives subscriptions sold each day, so the
+    // previous day's subscription export isn't needed for the Daily Pulse.
+    kind: 'transactions', label: 'HomeCare+ subscription transactions (one row per sale or return)', fileHint: /transaction/i,
+    fields: [
+      { key: 'type', label: 'TNS_TYP_CD (SALE / RETURN)', required: true, aliases: ['tns_typ_cd', 'transaction type'] },
+      { key: 'busDate', label: 'BUS_DT (business date)', required: true, aliases: ['bus_dt', 'business date'] },
+      { key: 'subs', label: 'Subscriptions (+1 / −1)', required: true, aliases: ['subscriptions'] },
+      { key: 'storeNo', label: 'Store', required: true, aliases: ['store'] },
+      { key: 'channel', label: 'Channel (Online / Store)', required: true, aliases: ['channel'] },
+      { key: 'revenue', label: 'Subscription Revenue', required: false, aliases: ['subscription revenue', 'revenue'] },
+      { key: 'week', label: 'Fiscal Week', required: false, aliases: ['fiscal week'] },
+      { key: 'fy', label: 'Fiscal Year', required: false, aliases: ['fiscal year'] },
+      { key: 'storeSet', label: 'Store Set', required: false, aliases: ['store set'] },
+      { key: 'item', label: 'ITM_DES_TXT (item)', required: false, aliases: ['itm_des_txt', 'item description'] },
+    ],
+  },
+  {
     // Text Analytics › Top and Bottom Topics (or any topic table). The topic name is the unlabelled first column.
     kind: 'medallia-topics', label: 'Medallia Text Analytics topics (one division, one week)', fileHint: /topic|theme/i,
     fields: [

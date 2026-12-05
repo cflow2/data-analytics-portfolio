@@ -5,6 +5,7 @@ import { DEFAULT_FY_START } from '@/lib/fiscal';
 import { demoFiles } from '@/demo/files';
 import { generateDemoData } from '@/demo/generate';
 import { geoMatch, ltrSurveys } from '@/analytics/ltr';
+import { dailySubs, subsPulse } from '@/analytics/subscriptions';
 import { parseFile } from './parse';
 import { commitParsed } from './commit';
 import { DEFAULT_REDACTION_RULES } from './redact';
@@ -109,6 +110,68 @@ describe('subscription export', () => {
   }, 60_000);
 });
 
+describe('raw subscription transactions (made-up rows)', () => {
+  const H = ['Fiscal Week', 'Fiscal Year', 'Store Set', 'Store', 'Channel', 'TNS_TYP_CD', 'BUS_DT', 'ITM_DES_TXT', 'Subscription Revenue', 'Subscriptions'];
+  const rows = [
+    ['FW43', 2026, 'Set A', 101, 'Online', 'SALE', '2026-11-26', 'HomeCare+ Subscription', 99, 1],
+    ['FW43', 2026, 'Set A', 101, 'Store', 'SALE', '2026-11-27', 'HomeCare+ Subscription', 99, 1],
+    ['FW44', 2026, 'Set A', 101, 'Online', 'SALE', '2026-11-28', 'HomeCare+ Subscription', 89.1, 1],
+    ['FW44', 2026, 'Set B', 102, 'Store', 'SALE', '2026-11-28', 'HomeCare+ Subscription', 99, 1],
+    ['FW44', 2026, 'Set A', 101, 'Online', 'RETURN', '2026-11-29', 'HomeCare+ Subscription', -99, -1],
+    ['FW44', 2026, 'Set B', 102, 'Online', 'SALE', '2026-11-29', 'HomeCare+ Subscription', 99, 1],
+    ['FW44', 2026, 'Set B', 102, 'Online', 'SALE', '2026-11-29', 'Some Other Item', 10, 1],
+    ['Applied filters:\nfiscal_year is not 2025'],
+  ];
+
+  it('totals sales by store and business day, and builds a snapshot per day', async () => {
+    const p = parseFile(req('raw_transactions.xlsx', book([H, ...rows])));
+    expect(p.candidate).toMatchObject({ kind: 'transactions', missing: [] });
+    const b = p.build!;
+    expect(b.report.rowsKept).toBe(6);
+    expect(b.report.dropped).toEqual({ 'Not a HomeCare+ item': 1 });
+    const day = (id: string) => b.subscriptionDays!.find((d) => d.id === id);
+    expect(day('2026-11-27:0101')).toMatchObject({ fw: 43, net: 1, sales: 1, returns: 0, instore: 1 });
+    expect(day('2026-11-29:0101')).toMatchObject({ fw: 44, net: -1, sales: 0, returns: 1, instore: 0 });
+    const wk = (id: string) => b.subscriptionWeeks!.find((w) => w.id === id);
+    expect(wk('2026:43:0101')).toMatchObject({ subs: 2, instore: 1, online: 1, revenue: 198 });
+    expect(wk('2026:44:0102')).toMatchObject({ subs: 2, instore: 1, online: 1 });
+    const snap = b.subscriptionSnapshots!.find((s) => s.through === '2026-11-29')!;
+    expect(snap).toMatchObject({ id: 'tx:2026-11-29', fw: 44, cur: { '0101': [0, 0], '0102': [2, 1] }, prior: { '0101': [2, 1] } });
+    // “Yesterday” on the Daily Pulse comes from the day-over-day difference, with no subscription export loaded
+    const pulse = subsPulse(b.subscriptionSnapshots!, b.subscriptionWeeks!, '2026-11-29', '2026-11-29');
+    expect(pulse!.period).toMatchObject({ subs: 0, instore: 0 });
+    expect(pulse!.wtd.subs).toBe(2);
+    expect(pulse!.priorWeekFull.subs).toBe(2);
+    expect(pulse!.fyTotal).toBe(4);
+    const sat = subsPulse(b.subscriptionSnapshots!, b.subscriptionWeeks!, '2026-11-28', '2026-11-28');
+    expect(sat!.period).toMatchObject({ subs: 2, instore: 1 });
+  });
+
+  it('merges into stored store-weeks: keeps appointments and geography, never wipes the year', async () => {
+    const db = new HomeCareDB('tx-commit');
+    const base = { fy: 2026, storeSet: 'Set A', division: 'NORTH', region: 'R1', district: '11', storeName: 'Store 101', online: 0, revenue: 0, regular: 0, assessments: 0, followUps: 0, exceptions: 0, followUpRequired: 0, sourceFile: 'subs' };
+    await db.subscriptionWeeks.bulkPut([
+      { ...base, id: '2026:43:0101', fw: 43, storeNo: '0101', subs: 5, instore: 0, appts: 7 },
+      { ...base, id: '2026:30:999', fw: 30, storeNo: '999', subs: 3, instore: 1, appts: 2 },
+    ]);
+    const p = parseFile(req('raw_transactions.xlsx', book([H, ...rows])));
+    await commitParsed(p, { database: db });
+    await commitParsed(p, { database: db });
+    expect(await db.subscriptionWeeks.get('2026:43:0101')).toMatchObject({ subs: 2, instore: 1, appts: 7, region: 'R1' });
+    expect(await db.subscriptionWeeks.get('2026:44:0101')).toMatchObject({ subs: 0, region: 'R1', storeName: 'Store 101', appts: 0 });
+    expect(await db.subscriptionWeeks.get('2026:30:999')).toMatchObject({ subs: 3, appts: 2 });
+    expect(await db.subscriptionDays.count()).toBe(6);
+    expect((await db.subscriptionSnapshots.toArray()).every((s) => s.id.startsWith('tx:'))).toBe(true);
+  }, 60_000);
+
+  it('daily series: net, sold and returned per day, filtered by store', () => {
+    const b = parseFile(req('raw_transactions.xlsx', book([H, ...rows]))).build!;
+    expect(dailySubs(b.subscriptionDays!).map((d) => [d.date, d.net, d.returns])).toEqual([['2026-11-26', 1, 0], ['2026-11-27', 1, 0], ['2026-11-28', 2, 0], ['2026-11-29', 0, 1]]);
+    expect(dailySubs(b.subscriptionDays!, (no) => no === '0102').map((d) => d.net)).toEqual([1, 1]);
+    expect(dailySubs(b.subscriptionDays!, undefined, 2).map((d) => d.date)).toEqual(['2026-11-28', '2026-11-29']);
+  });
+});
+
 describe('appointment-level export and files the app does not use', () => {
   it('reads status, field status, slot, confirmed, reason (HTML entities decoded), services and the contact', async () => {
     const { parseFile: pf } = await import('./parse');
@@ -128,14 +191,13 @@ describe('appointment-level export and files the app does not use', () => {
   it('names exports it does not use instead of half-importing them', async () => {
     const { parseFile: pf } = await import('./parse');
     const msg = (name: string, aoa: unknown[][]) => pf(req(name, book(aoa))).error ?? '';
-    expect(msg('HC_Leads.xlsx', [['Appointment Date', 'Lead Create Date', 'Region', 'District', 'Store', 'Store Name', 'Category', 'Sale Conversion', 'Converted Sales'], ['2026-11-21', '2026-11-21', 4, 842, 2312, 'X', 'HVAC', 0, 0]])).toMatch(/leads export: not used/);
+    expect(msg('HC_Leads.xlsx', [['Appointment Date', 'Lead Create Date', 'Region', 'District', 'Store', 'Store Name', 'Category', 'Sale Conversion', 'Converted Sales'], ['2026-11-21', '2026-11-21', 4, 842, 2312, 'X', 'HVAC', 0, 0]])).toBe(''); // leads are imported now (see leads.test.ts)
     expect(msg('HC_Lead_Category.xlsx', [['Category', 'Sub Category', 'Lead Count', 'Leads Converted', 'Conversion Rate %'], ['HVAC', 'Repair', 10, 2, 0.2]])).toMatch(/Lead category summary/);
     expect(msg('cap.xlsx', [['Stores At Risk', 'Utilization', 'Rank'], [489, 1, 1]])).toMatch(/Capacity/);
     expect(msg('data - 2026-11-30T130827.958.xlsx', [['Weeks Out', 2, 4], ['Store', 'Utilization', 'Utilization'], [3617, 0.05, 0.03]])).toMatch(/Capacity/);
     expect(msg('data - x.xlsx', [['Applied filters:\nFiscal_Year is not 2025', ''], ['', ''], ['CapacityStatus', 'Capacity Count'], ['Available', 179]])).toMatch(/Capacity summary/);
     expect(msg('data - y.xlsx', [['Applied filters:\nFiscal_Year is not 2025', ''], ['', ''], ['Appointment Type', 'Scheduled Appointments by Type'], ['Regular', 100]])).toMatch(/Scheduled appointments by type/);
     expect(msg('data - z.xlsx', [['Applied filters:\nFiscal_Year'], [''], ['is_confirmed']])).toMatch(/empty/);
-    expect(msg('Raw.xlsx', [['Fiscal Week', 'Store', 'Channel', 'ITM_DES_TXT', 'Subscription Revenue', 'Subscriptions'], ['FW44', 757, 'Online', 'HomeCare+ Subscription', 99, 1]])).toMatch(/Raw subscription transactions/);
     expect(msg('ExpressReport - 1.xlsx', [['Title', 'Recent Customer Experience Comments'], ['Response date (Pacific Time)', 'Store', 'Comment', 'Score']])).toMatch(/Express Report/);
   });
 

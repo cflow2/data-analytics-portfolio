@@ -60,6 +60,13 @@ export interface BuildResult {
   /** Subscription export: store × week sales and completed appointments, and the export's snapshot for day-over-day change */
   subscriptionWeeks?: import('@/domain/types').SubscriptionWeek[];
   subscriptionSnapshot?: import('@/domain/types').SubscriptionSnapshot | null;
+  /** from the raw transaction export: daily sales, one snapshot per day, and weekly totals */
+  subscriptionDays?: import('@/domain/types').SubscriptionDay[];
+  subscriptionSnapshots?: import('@/domain/types').SubscriptionSnapshot[];
+  /** HomeCare+ leads export */
+  leads?: import('@/domain/types').LeadRecord[];
+  /** the leads export's data-through date (the day before it was exported) */
+  leadsThrough?: ISODate;
   /** Appointment file: Appointment ID → RedVest Associate */
   appointments?: import('@/domain/types').AppointmentRecord[];
   /** Medallia Text Analytics topics; division and week are set on import (guessed from the file name when it has them) */

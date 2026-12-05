@@ -36,7 +36,7 @@ describe('subscriptions in the Daily Pulse', () => {
   it('says which export is missing instead of guessing', () => {
     const p = subsPulse([snaps[2]], weeks, '2026-11-24', '2026-11-24')!;
     expect(p.period).toBeNull();
-    expect(p.periodNote).toMatch(/export taken on 2026-11-24 \(data through 2026-11-23\)/);
+    expect(p.periodNote).toMatch(/raw transactions export \(or the subscription export taken on 2026-11-24\)/);
     expect(p.samePointLastWeek).toBeNull();
     const stale = subsPulse(snaps, weeks, '2026-11-25', '2026-11-25')!;
     expect(stale.stale).toBe(true);
