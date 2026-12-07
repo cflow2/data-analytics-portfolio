@@ -495,15 +495,19 @@ export const decodeEntities = (s: string) => s.replace(/&amp;/g, '&').replace(/&
 function buildAppointments(ctx: Ctx, rows: unknown[][], map: Record<string, number>): AppointmentRecord[] {
   const out = new Map<string, AppointmentRecord>();
   const r = ctx.report;
-  let conflicts = 0;
+  let conflicts = 0, idOnly = 0;
   for (const row of rows) {
     if (rowIsBlank(row)) continue;
     r.rowsRead++;
     const id = normalizeApptId(get(row, map, 'appointmentId'));
-    const associate = cellText(get(row, map, 'associate')).replace(/\s+/g, ' ').trim();
+    let associate = cellText(get(row, map, 'associate')).replace(/\s+/g, ' ').trim();
+    let associateId = cellText(get(row, map, 'associateId')).replace(/\.0+$/, '').trim();
+    // A number in the name column is the Assigned Associate ID (wrong column mapped): never show it as a name.
+    if (/^\d+$/.test(associate)) { associateId ||= associate; associate = ''; idOnly++; }
     if (!id) { drop(r, 'No Appointment ID'); continue; }
     // Unassigned and cancelled visits are kept (associate blank): they matter for cancellations and confirmations.
     const rec: AppointmentRecord = { id, associate, sourceFile: ctx.fileName };
+    if (associateId) rec.associateId = associateId;
     const txt = (k: string) => decodeEntities(cellText(get(row, map, k))).trim();
     for (const k of ['status', 'fieldStatus', 'slot', 'type', 'reason'] as const) { const v = txt(k); if (v) rec[k] = v; }
     if ('confirmed' in map) { const c = txt('confirmed').toLowerCase(); if (c) rec.confirmed = ['1', 'true', 'yes', 'y'].includes(c); }
@@ -524,6 +528,7 @@ function buildAppointments(ctx: Ctx, rows: unknown[][], map: Record<string, numb
   }
   const all = [...out.values()];
   const names = new Set(all.map((a) => a.associate).filter(Boolean));
+  if (idOnly) (r.warnings ??= []).push(`${idOnly.toLocaleString('en-US')} row(s) had a number in the Associate column (the Assigned Associate ID). Map Associate to the "Associate Name" column so surveys get the associate's name.`);
   (r.info ??= []).push(`${out.size.toLocaleString('en-US')} appointment(s), ${names.size} associate(s)${all.some((a) => !a.associate) ? ` (${all.filter((a) => !a.associate).length.toLocaleString('en-US')} unassigned or cancelled)` : ''}. Surveys are linked by Appointment ID.`);
   if (all.some((a) => a.status)) {
     const by = (f: (a: AppointmentRecord) => boolean) => all.filter(f).length.toLocaleString('en-US');

@@ -4,6 +4,8 @@ import { SCREENS } from '@/screens';
 import { db } from '@/db/db';
 import { useLive } from '@/hooks/useLive';
 import { candidateOf, pickRecognitions, writeRecognition, type Candidate } from '@/analytics/recognition';
+import type { AppointmentRecord } from '@/domain/types';
+import { normalizeApptId } from '@/ingest/normalize';
 import { DEFAULT_BEHAVIOR, type RecognitionRecord, type RecognitionStatus } from '@/domain/recognition';
 import { storeCity, storeLabel } from '@/domain/geo';
 import { monthDay, todayISO } from '@/lib/dates';
@@ -23,6 +25,7 @@ export function Invested() {
   const by = useSettings((x) => x.deviceName) || 'This device';
   const [range, setRange] = useState<Range>('week');
   const [howMany, setHowMany] = useState('5');
+  const [unnamed, setUnnamed] = useState(false);
   const saved = useLive(() => db.recognitions.toArray(), []);
   const records = useMemo(() => new Map((saved.data ?? []).map((r) => [r.id, r])), [saved.data]);
 
@@ -32,14 +35,18 @@ export function Invested() {
     const from = range === 'fytd' || data.week.wholeYear ? 1 : range === '4' ? Math.max(1, fw - 3) : fw;
     const surveys = data.ltr.filter((s) => s.fw >= from && s.fw <= fw);
     const done = new Set([...records.values()].filter((r) => r.status !== 'Drafted').map((r) => r.id));
-    const picks = pickRecognitions(surveys, data.ds.tags, Number(howMany), done);
+    const hasAppts = data.ds.appointments.size > 0;
+    // Recognition needs the associate: by default only surveys the appointment file links to an Associate Name.
+    const pool = unnamed || !hasAppts ? surveys : surveys.filter((s) => !!s.associate);
+    const picks = pickRecognitions(pool, data.ds.tags, Number(howMany), done);
+    const noName = surveys.filter((s) => !s.associate && candidateOf(s, data.ds.tags.get(s.id))).length;
     const promoterComments = surveys.filter((s) => s.ltr !== null && s.ltr >= 9 && s.comment.trim()).length;
     const eligible = surveys.filter((s) => candidateOf(s, data.ds.tags.get(s.id))).length;
     // An associate's latest sent recognition, to avoid recognizing the same person twice in a row.
     const lastSent = new Map<string, string>();
     for (const r of records.values()) if (r.status === 'Sent' && r.sentOn && (!lastSent.get(r.associate) || r.sentOn > lastSent.get(r.associate)!)) lastSent.set(r.associate, r.sentOn);
-    return { fw, from, picks, promoterComments, eligible, lastSent };
-  }, [data, range, howMany, records]);
+    return { fw, from, picks, promoterComments, eligible, lastSent, hasAppts, noName };
+  }, [data, range, howMany, records, unnamed]);
 
   if (!data || !v) return <><PageHeader title={sc.title} subtitle={sc.subtitle} /><PageGate screen={sc} loading={loading} error={error} empty={false}>{null}</PageGate></>;
   const rangeLabel = v.from === v.fw ? `FW${v.fw}` : `FW${v.from}–FW${v.fw}`;
@@ -58,6 +65,7 @@ export function Invested() {
               { value: 'fytd', label: `Fiscal year to date (FW1–FW${v.fw})` },
             ]} />
             <Select label="Suggest" value={howMany} onChange={setHowMany} options={[{ value: '3', label: 'Top 3' }, { value: '5', label: 'Top 5' }, { value: '10', label: 'Top 10' }]} />
+            {v.hasAppts && <label className="flex items-center gap-2 pb-1 text-xs"><input type="checkbox" checked={unnamed} onChange={(e) => setUnnamed(e.target.checked)} />Include surveys with no associate ({v.noName})</label>}
             <p className="max-w-xl text-xs text-muted">Picked from 9–10 surveys with a comment and no complaint: a 10, specific things the associate did, the member naming them, and what it meant for HomeCare+ (recommend, renew, value, peace of mind) score higher. One per associate.</p>
           </div>
 
@@ -67,6 +75,9 @@ export function Invested() {
             <KpiCard label="Suggested" value={String(v.picks.length)} sub={v.picks.some((c) => !c.associate) ? 'some need the appointment file for a name' : 'best first, one per associate'} />
             <KpiCard label="InVesteds sent" value={String(sentFy)} sub="marked sent on this device" />
           </div>
+
+          {!v.hasAppts && <div role="note" className="rounded-xl border border-watch-ink bg-watch px-3 py-2 text-sm"><strong>Load the appointment file</strong> (Data Manager) to know who to recognize. The app matches each survey to its appointment by Appointment ID (or Job ID) and takes the <strong>Associate Name</strong> column. Until then the recognitions say [Associate name].</div>}
+          {v.hasAppts && v.noName > 0 && !unnamed && <p className="text-xs text-muted">{v.noName} survey{v.noName === 1 ? '' : 's'} worth recognizing {v.noName === 1 ? 'has' : 'have'} no associate: the Appointment ID isn’t in the appointment file, or the appointment has no Associate Name (unassigned or cancelled). Load a wider appointment file or tick “Include surveys with no associate”.</p>}
 
           <Card title="How to post it in InVested">
             <ol className="list-decimal space-y-0.5 pl-5 text-sm">
@@ -80,7 +91,7 @@ export function Invested() {
           {v.picks.length === 0 ? <Card title="Suggestions"><p className="text-sm text-muted">No 9–10 comment in {rangeLabel} is specific enough to recognize (or they’re all sent or skipped). Try a wider range.</p></Card> : (
             <div className="space-y-3">
               {v.picks.map((c, i) => (
-                <RecognitionCard key={c.s.id} rank={i + 1} c={c} rec={records.get(c.s.id)} by={by} lastSent={c.associate ? v.lastSent.get(c.associate) : undefined}
+                <RecognitionCard key={c.s.id} rank={i + 1} c={c} appt={apptFor(c.s, data.ds.appointments)} rec={records.get(c.s.id)} by={by} lastSent={c.associate ? v.lastSent.get(c.associate) : undefined}
                   store={storeLabel(c.s.storeNo, data.ds.stores)} city={storeCity(c.s.storeNo, data.ds.stores)} />
               ))}
             </div>
@@ -117,7 +128,15 @@ export function Invested() {
   );
 }
 
-function RecognitionCard({ rank, c, rec, by, store, city, lastSent }: { rank: number; c: Candidate; rec?: RecognitionRecord; by: string; store: string; city: string; lastSent?: string }) {
+/** The appointment-file row a survey was matched to (Appointment ID first, then Job ID). */
+function apptFor(s: Candidate['s'], appts: Map<string, AppointmentRecord>): { a: AppointmentRecord; via: 'Appointment ID' | 'Job ID' } | null {
+  const a = s.appointmentId ? appts.get(normalizeApptId(s.appointmentId)) : undefined;
+  if (a) return { a, via: 'Appointment ID' };
+  if (s.jobId) { const j = s.jobId.trim().toUpperCase(); for (const x of appts.values()) if (x.jobId?.trim().toUpperCase() === j) return { a: x, via: 'Job ID' }; }
+  return null;
+}
+
+function RecognitionCard({ rank, c, rec, by, store, city, lastSent, appt }: { appt: ReturnType<typeof apptFor>; rank: number; c: Candidate; rec?: RecognitionRecord; by: string; store: string; city: string; lastSent?: string }) {
   const [includeQuote, setIncludeQuote] = useState(true);
   const generated = writeRecognition(c, { includeQuote, storeCity: city || undefined });
   const [text, setText] = useState<string | null>(null);
@@ -144,6 +163,12 @@ function RecognitionCard({ rank, c, rec, by, store, city, lastSent }: { rank: nu
             {c.why.map((w) => <span key={w} className={cx('rounded-full border px-2 py-0.5 text-[11px]', /not in the appointment/.test(w) ? 'border-surveys text-surveys' : 'border-border')}>{w}</span>)}
             {lastSent && <span className="rounded-full border border-watch-ink px-2 py-0.5 text-[11px] text-watch-ink">Recognized {monthDay(lastSent)}</span>}
           </div>
+          <p className="text-xs text-muted" data-testid="assoc-source">
+            {appt?.a.associate
+              ? <>Associate Name from the appointment file, matched by {appt.via} {appt.via === 'Appointment ID' ? appt.a.id : appt.a.jobId}{appt.a.associateId ? ` · Assigned Associate ${appt.a.associateId}` : ''}{appt.a.date ? ` · visit ${monthDay(appt.a.date)}` : ''}{appt.a.status ? ` · ${appt.a.status.toLowerCase()}` : ''}</>
+              : appt ? <>The appointment ({appt.via} {appt.via === 'Appointment ID' ? appt.a.id : appt.a.jobId}) has no Associate Name{appt.a.associateId ? ` (Assigned Associate ${appt.a.associateId})` : ''}: fill the name in the text before posting.</>
+              : <>No appointment-file row for this survey{c.s.appointmentId ? ` (Appointment ID ${c.s.appointmentId})` : ''}: fill the name in the text before posting.</>}
+          </p>
           <p className="text-[11px] font-medium uppercase tracking-wide text-muted">What the member said</p>
           <RedactedText recordId={c.s.id} field="comment" text={c.s.comment} className="text-sm" />
         </div>

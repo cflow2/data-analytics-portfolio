@@ -61,8 +61,11 @@ export function DatasetProvider({ children }: { children: ReactNode }) {
     // RedVest Associate joined by Appointment ID (the appointment file can be loaded before or after the Tracker).
     // Job ID and customer contact fill in from the appointment file when the survey doesn't carry them.
     const byId = new Map(appointments.map((a) => [a.id, a]));
+    // Fallback when a survey has no Appointment ID (or it isn't in the file): the Job ID, when only one appointment has it.
+    const byJob = new Map<string, AppointmentRecord | null>();
+    for (const a of appointments) if (a.jobId) { const k = a.jobId.trim().toUpperCase(); byJob.set(k, byJob.has(k) && byJob.get(k)?.associate !== a.associate ? null : a); }
     if (byId.size) for (const s of surveys) {
-      const a = s.appointmentId ? byId.get(normalizeApptId(s.appointmentId)) : undefined;
+      const a = (s.appointmentId ? byId.get(normalizeApptId(s.appointmentId)) : undefined) ?? (s.jobId ? byJob.get(s.jobId.trim().toUpperCase()) ?? undefined : undefined);
       if (!a) continue;
       if (a.associate) s.associate = a.associate;
       s.jobId ||= a.jobId;

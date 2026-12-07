@@ -31,6 +31,25 @@ describe('appointment file → associate', () => {
     expect(p.build!.report.warnings.join(' ')).toMatch(/more than one associate/);
     expect(p.build!.report.dropped['No Appointment ID']).toBe(1);
   });
+  it('the dashboard export: Associate Name is the associate, Assigned Associate is the ID, Appointment Contact is the customer', () => {
+    const p = parseFile(req('Appointments_Dec.xlsx', book([
+      ['Appointment Date', 'Fiscal Week', 'Store', 'Appointment ID', 'Appointment Type', 'Scheduling Status', 'Job ID', 'IIQ Status', 'Assigned Associate', 'Associate Name', 'Appointment Contact', 'Contact Phone'],
+      ['2026-11-10', 'FW41', 2702, '900000000000000001', 'REGULAR', 'COMPLETE', 'SA000000000000001', 'CLOSED', 5300001, 'Pat Example', 'Avery Sample', '555-555-0101'],
+      ['2026-11-11', 'FW41', 2702, '900000000000000002', 'REGULAR', 'CANCELED', '', '', '', '', '', ''],
+    ])));
+    expect(p.candidate).toMatchObject({ kind: 'appointments', missing: [] });
+    const [a, b] = p.build!.appointments!;
+    expect(a).toMatchObject({ associate: 'Pat Example', associateId: '5300001', customerName: 'Avery Sample', jobId: 'SA000000000000001' });
+    expect(b.associate).toBe('');
+  });
+  it('a number in the Associate column is an ID, never a name', () => {
+    const p = parseFile(req('Appointments_Dec.xlsx', book([
+      ['Appointment ID', 'Associate'],
+      ['900000000000000003', 5300002],
+    ])));
+    expect(p.build!.appointments![0]).toMatchObject({ associate: '', associateId: '5300002' });
+    expect(p.build!.report.warnings.join(' ')).toMatch(/Associate Name/);
+  });
   it('reads customer name (full or first + last), phone and Job ID for the SM email', () => {
     const p = parseFile(req('Appointments_Nov.xlsx', book([
       ['Appointment ID', 'Associate', 'Job ID', 'First Name', 'Last Name', 'Phone Number'],

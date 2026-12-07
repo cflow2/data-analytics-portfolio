@@ -162,6 +162,8 @@ export interface AppointmentRecord {
   reason?: string;
   /** services booked on the visit (Air Filter, Dryer Vent, …) */
   services?: string[];
+  /** Assigned Associate (the associate's ID number) */
+  associateId?: string;
   sourceFile: string;
   demo?: boolean;
 }

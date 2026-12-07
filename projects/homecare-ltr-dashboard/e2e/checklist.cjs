@@ -158,12 +158,13 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   await page.goto(url + '#/invested?fw=40'); await page.waitForTimeout(800);
   let inv = await main();
   const invText = await page.locator('main textarea').first().inputValue().catch(() => '');
+  const invSource = await page.locator('[data-testid="assoc-source"]').first().innerText().catch(() => '');
   await page.locator('main button:has-text("Copy recognition")').first().click(); await page.waitForTimeout(300);
   const invCopied = /Copied\. Paste it into InVested/.test(await main());
   await page.locator('main button:has-text("Mark as sent")').first().click(); await page.waitForTimeout(600);
   inv = await main();
   check('InVested: picks 9–10 surveys, writes a recognition (key points, HomeCare+ impact, thank-you), copies and records it as sent',
-    /Thank you, .+, for representing HomeCare\+/.test(invText) && /HomeCare\+/.test(invText) && invText.length <= 2000 && invCopied && /Sent and skipped · [1-9]/.test(inv) && /Sent \w{3} \d/.test(inv), invText.slice(0, 120));
+    /Thank you, .+, for representing HomeCare\+/.test(invText) && /HomeCare\+/.test(invText) && invText.length <= 2000 && /^Associate Name from the appointment file, matched by Appointment ID \S+/.test(invSource) && invCopied && /Sent and skipped · [1-9]/.test(inv) && /Sent \w{3} \d/.test(inv), invText.slice(0, 120));
 
   // 4c4. Whole fiscal year in the week selector
   await page.goto(url + '#/command?fw=fy'); await page.waitForTimeout(800);
