@@ -39,9 +39,9 @@ describe('database v2 upgrade (surveys only)', () => {
 
     const db = new HomeCareDB(name);
     await db.open();
-    expect(db.verno).toBe(8);
+    expect(db.verno).toBe(9);
     expect(db.tables.map((t) => t.name).sort()).not.toContain('calls');
-    expect(db.tables.map((t) => t.name)).toContain('trackerCases');
+    expect(db.tables.map((t) => t.name)).toContain('recognitions');
     expect(db.tables.map((t) => t.name)).not.toContain('escalations');
     expect(db.tables.map((t) => t.name)).not.toContain('signals');
     expect(await db.surveys.count()).toBe(1);

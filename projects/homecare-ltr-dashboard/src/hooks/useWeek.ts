@@ -33,11 +33,27 @@ export function useAvailableWeeks() {
 }
 
 /** The selected fiscal week (from the URL, else the default). */
-export function useSelectedWeek(): FiscalWeekInfo & { hasData: boolean; weeks: number[] } {
+export type SelectedWeek = FiscalWeekInfo & {
+  hasData: boolean;
+  weeks: number[];
+  /** whole fiscal year to date: screens pool FW1 through `fw` (the latest week with data) */
+  wholeYear: boolean;
+  /** "FW44", or "FY to date (FW1–FW44)" */
+  tag: string;
+};
+
+/** The selected fiscal week (from the URL, else the default), or the whole fiscal year to date. */
+export function useSelectedWeek(): SelectedWeek {
   const [filters] = useFilters();
   const fyStart = useSettings((s) => s.fyStart);
   const { data } = useAvailableWeeks();
   const weeks = data?.weeks ?? [];
-  const fw = filters.fw ?? pickDefaultWeek(weeks, data?.saved, lastCompletedWeek(todayISO(), fyStart), data?.counts);
-  return { ...weekInfo(Math.min(Math.max(fw, 1), 52), fyStart), hasData: weeks.includes(fw), weeks };
+  const latest = weeks.filter((w) => w <= 52).pop();
+  const fw = filters.fy ? (latest ?? lastCompletedWeek(todayISO(), fyStart)) : filters.fw ?? pickDefaultWeek(weeks, data?.saved, lastCompletedWeek(todayISO(), fyStart), data?.counts);
+  const info = weekInfo(Math.min(Math.max(fw, 1), 52), fyStart);
+  if (filters.fy) {
+    const first = weekInfo(1, fyStart);
+    return { ...info, start: first.start, label: `Whole fiscal year to date · FW1–FW${info.fw}`, hasData: weeks.length > 0, weeks, wholeYear: true, tag: `FY to date (FW1–FW${info.fw})` };
+  }
+  return { ...info, hasData: weeks.includes(fw), weeks, wholeYear: false, tag: `FW${info.fw}` };
 }

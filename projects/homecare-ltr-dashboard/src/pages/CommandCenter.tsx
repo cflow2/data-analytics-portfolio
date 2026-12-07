@@ -71,7 +71,8 @@ export function CommandCenter() {
     const { ds, week, weekly, cur, filters, benchmark, ltr, attrs } = data;
     const fw = week.fw;
     const sparkWeeks = Array.from({ length: SPARK_WEEKS }, (_, i) => fw - SPARK_WEEKS + 1 + i).filter((w) => w >= 1);
-    const base = baseline(weekly, fw, filters.compare);
+    // Whole year: compare the fiscal year to date with the year through the week before (what the latest week did to it)
+    const base = week.wholeYear ? { label: `FYTD through FW${fw - 1}`, summary: poolWeeks(weekly, 1, fw - 1) } : baseline(weekly, fw, filters.compare);
     const fytd = poolWeeks(weekly, 1, fw);
     const fytdPrev = poolWeeks(weekly, 1, fw - 1);
     const low = lowest(attrs);
@@ -157,7 +158,7 @@ export function CommandCenter() {
             {data.geoFiltered && <p className="text-xs text-muted">Filtered to {geoParts(data.geo).join(' › ')}.</p>}
             {m.wtd && <WeekSoFar w={m.wtd} benchmark={data.benchmark} selectedFw={m.fw} />}
             <div className="grid grid-cols-4 gap-3">
-              <KpiCard label={`LTR · FW${m.fw}`} value={m.cur.pct === null ? '—' : `${m.cur.pct.toFixed(1)}%`} n={m.cur.n}
+              <KpiCard label={`LTR · ${data.week.tag}`} value={m.cur.pct === null ? '—' : `${m.cur.pct.toFixed(1)}%`} n={m.cur.n}
                 delta={deltaPts(m.cur, m.base.summary)} compareLabel={`${cmpLabel} (n=${m.base.summary.n})`} spark={m.ltrSpark} sparkFaded={m.ltrFaded} />
               <KpiCard label={`vs ${data.benchmark}% benchmark`} value={m.cur.pct === null ? '—' : `${m.cur.pct - data.benchmark >= 0 ? '+' : '−'}${Math.abs(m.cur.pct - data.benchmark).toFixed(1)} pts`}
                 sub={m.cur.pct === null ? undefined : `${m.cur.pct >= data.benchmark ? '▲ Above' : '▼ Below'} benchmark · n=${m.cur.n}`} />

@@ -118,6 +118,8 @@ On the demo data the rules reproduce every baseline exactly; on a real FY26 Trac
 
 **Fiscal week · Compare to · Division · Region · District · Store · Associate**, all kept in the URL so every view is linkable. Choosing a division narrows the region list (Lowe's Division from the Tracker, else the region config in Settings); each level clears the levels below it. **Associate** appears once an appointment file is loaded and lists the associates in the current division/region/district/store.
 
+**Whole fiscal year:** the first Fiscal week option, *Whole fiscal year to date (FW1–FWn)* (URL `fw=fy`), pools every week from FW1 to the latest week with data. KPIs, the Detractors list, Insights, the VOC Hub and VOC Themes then cover the year to date, and "compare to" becomes the year to date through the week before. The LTR Slide and the theme cards stay weekly (the slide is a weekly report). Picking a single week clears it.
+
 ## Where LTR points went
 
 Every survey that scores 0–8 costs 100 ÷ n points of LTR (0.5 pts when n = 200). **Where LTR points went** (Command Center and VOC Themes) groups those surveys by their comment's primary theme, plus *No comment*, so the rows add up exactly to 100 − LTR. It shows each theme's points this week and last week. The LTR Slide's Back pocket carries the same split. `src/analytics/pointsLost.ts`, tested in `pointsLost.test.ts`.
@@ -205,6 +207,11 @@ These exports are recognised and refused with a plain message instead of being h
 - the scheduled-appointments-by-type total
 - the Medallia Express Report
 - exports that contain only the "Applied filters" text
+
+### What members ask for (top 20) and emerging topics
+
+- **What members ask for:** the top 20 items and services from FW1 to the selected week. A *service* (gutters, pressure washing, handyman, drain cleaning, gas appliances…) counts only when the comment asks for it or says it wasn't covered, or the comment's theme is Service-add or Exclusions. A *program* item (the same associate every visit, a narrower arrival window, reminders, bring filters and bulbs, a referral incentive…) counts by its wording. Columns: surveys, this week, last 4 weeks, and the share from 9–10s. Click **Comments** for the newest examples (redacted). The lists live in `src/analytics/memberRequests.ts`.
+- **Emerging topics:** what members raised in the selected week that no survey mentioned in the four weeks before. Sources: listed requests, theme details and Medallia topics (one survey is enough) and repeated two-word phrases (two or more surveys; praise words and filler are ignored). Rules in `src/analytics/emerging.ts`.
 
 ### Insights layout and the WBR
 
@@ -381,9 +388,18 @@ The code is in `src/writing/smEmail.ts`, and the per-root-cause wording is in `T
 
 Each comparison says whether the gap is bigger than 2 standard errors ("bigger than chance alone would explain") or a hint. They are store-level patterns, not member-level proof. `src/analytics/subscriptions.ts`, tested in `subscriptions.test.ts`.
 
+## InVested Recognition
+
+**InVested Recognition** (Deliver) picks the surveys that most deserve a *Crushed It!* in InVested and writes the comment for you to paste.
+- **How it picks:** only 9–10s with a comment of six words or more and no complaint (no "but", "however", "disappointed"…, and not tagged negative). Higher scores for a 10, a longer comment, the member naming the associate, specific things the associate did (called ahead, on time, explained the work, answered questions, thorough, found an issue, above and beyond…) and what it meant for HomeCare+ (will recommend, will renew, sees the value, peace of mind, trust). One per associate, associates from the appointment file first. Choose this week, the last 4 weeks or the year, and Top 3/5/10.
+- **What it writes (≤ 2,000 characters, the InVested limit):** what the associate did, what it meant to the member, an optional short quote (only when the redacted comment has no redaction token), why it matters for the HomeCare+ brand, and a thank-you. Behavior defaults to *Focus on Customers*. The text is editable; edits are kept.
+- **Buttons:** Copy recognition, Mark as sent, Skip. Sent and skipped surveys drop out of the suggestions and are listed under *Sent and skipped* (with Copy and Undo). Records are in IndexedDB table `recognitions` (database v9) and in the Data Manager backup.
+- Customer names never appear; it is keyword rules and templates, no AI. Rules in `src/analytics/recognition.ts`.
+
 ## Daily Pulse and Presentation mode
 
 - **Daily Pulse:** pick the meeting date. Tuesday–Friday covers yesterday; Monday covers the weekend.
+  - **Mondays** also get a **Last week recap**: how the previous fiscal week finished (LTR, surveys, vs the week before), its top detractor causes, associates with 2+ promoters and no score below 9, regions below 93, net new subscriptions and leads. It is in the script before *Things to watch* and still fits the two-minute cap.
   - The cards show the surveys that came in, every 0–8 with store and theme, damage/safety comments, the fiscal week so far, and subscriptions (yesterday, week to date, same point last week, pace, top in-store stores).
   - The **Pulse script** follows `docs/DAILY_PULSE_PROMPT.md` and is capped at **two minutes** (300 words at 150 a minute):
     - Opening with the date and fiscal week

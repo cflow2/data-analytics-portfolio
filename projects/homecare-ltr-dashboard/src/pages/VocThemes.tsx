@@ -35,7 +35,7 @@ export function VocThemes() {
     const vocAll = ds.surveys.filter((s) => s.comment && geoOk(s));
     const ids = new Set(vocAll.map((s) => s.id));
     const h = themeHistory(ds.tagList.filter((t) => ids.has(t.recordId)));
-    const rows: Row[] = vocAll.filter((s) => s.fw === fw).map((s) => ({ s, tag: ds.tags.get(s.id) }));
+    const rows: Row[] = vocAll.filter((s) => (week.wholeYear ? s.fw <= fw : s.fw === fw)).map((s) => ({ s, tag: ds.tags.get(s.id) }));
     const cards = ds.taxonomy.filter((t) => t.id !== 'other').map((t) => {
       const cur = weekOfTheme(h, t.id, fw);
       const prev = weekOfTheme(h, t.id, fw - 1);
@@ -107,7 +107,7 @@ export function VocThemes() {
 
           <PointsLostCard p={v.points} fw={v.fw} benchmark={data.benchmark} />
 
-          <Card title={`Quote explorer · FW${v.fw}`} actions={<span className="text-xs text-muted">{v.untagged} untagged</span>}>
+          <Card title={`Quote explorer · ${data.week.tag}`} actions={<span className="text-xs text-muted">{v.untagged} untagged</span>}>
             <DataTable rows={filtered} columns={cols} getRowId={(r) => r.s.id} exportName={`VOC_quotes_FW${v.fw}`} maxHeight={620}
               initialSort={[{ id: 'score', desc: false }]} empty="No comments match these filters."
               toolbar={

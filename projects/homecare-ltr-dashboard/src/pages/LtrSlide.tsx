@@ -231,6 +231,7 @@ export function LtrSlide() {
   return (
     <>
       <PageHeader title={sc.title} subtitle={sc.subtitle} actions={exports} />
+      {data.week.wholeYear && <p role="note" className="mb-2 rounded-lg bg-watch/40 px-3 py-1.5 text-sm">The LTR slide is a weekly slide, so it shows FW{fw}, the latest week. The other screens show the whole fiscal year.</p>}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="flex items-center gap-2">

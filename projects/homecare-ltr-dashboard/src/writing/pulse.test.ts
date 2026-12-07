@@ -133,3 +133,22 @@ describe('daily pulse', () => {
     expect(pulseScript(pulseFacts(ds, '2026-01-15'))).toMatch(/no surveys or subscriptions loaded/);
   });
 });
+
+describe('Monday: recap of the previous fiscal week', () => {
+  it('adds FW40 in full (Saturday–Friday) to Monday’s pulse and stays within two minutes', () => {
+    const ds = demoDataset();
+    const f = pulseFacts(ds, '2026-11-09');
+    expect(f.lastWeek).not.toBeNull();
+    expect(f.lastWeek!.fw).toBe(40);
+    expect(f.lastWeek!.s.n).toBe(131);
+    const d = pulseDoc(f);
+    expect(d.text).toMatch(/\*\*Last week recap, FW40\*\*/);
+    expect(d.text).toMatch(/FW40 finished at \*\*94\.7%\*\* on 131 surveys/);
+    expect(d.words).toBeLessThanOrEqual(PULSE_MAX_WORDS);
+  });
+  it('other days have no last-week recap', () => {
+    const f = pulseFacts(demoDataset(), '2026-11-10');
+    expect(f.lastWeek).toBeNull();
+    expect(pulseDoc(f).text).not.toMatch(/Last week recap/);
+  });
+});

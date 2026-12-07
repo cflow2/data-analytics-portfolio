@@ -5,6 +5,8 @@ export type CompareTo = 'prior' | 'avg4' | 'fytd';
 
 export interface Filters {
   fw: number | null;
+  /** whole fiscal year to date (FW1 through the latest week), URL fw=fy */
+  fy: boolean;
   compare: CompareTo;
   division: string | null;
   region: string | null;
@@ -20,6 +22,7 @@ export function parseFilters(p: URLSearchParams): Filters {
   const compare = p.get('cmp') as CompareTo;
   return {
     fw: Number.isInteger(fw) && fw >= 1 && fw <= 53 ? fw : null,
+    fy: p.get('fw') === 'fy',
     compare: COMPARES.includes(compare) ? compare : 'prior',
     division: ['NORTH', 'SOUTH', 'WEST'].includes(p.get('div') ?? '') ? p.get('div') : null,
     region: p.get('region') || null,
@@ -36,6 +39,8 @@ export function serializeFilters(f: Partial<Filters>, base = new URLSearchParams
     else p.set(k, String(v));
   };
   if ('fw' in f) set('fw', f.fw);
+  if (f.fy) p.set('fw', 'fy');
+  else if ('fy' in f && p.get('fw') === 'fy') p.delete('fw');
   if ('compare' in f) set('cmp', f.compare, 'prior');
   if ('division' in f) set('div', f.division);
   if ('region' in f) set('region', f.region);

@@ -161,7 +161,7 @@ export function Detractors() {
       <PageGate screen={s} loading={loading} error={error} empty={cur.n === 0} emptyTitle={`No Tracker surveys for FW${data.week.fw}`}>
         <div className="space-y-3">
           <div className="grid grid-cols-4 gap-3">
-            <KpiCard label={`Detractors (0–8) · FW${data.week.fw}`} value={String(cur.detractors)} sub={`of which ${cur.detractors0to6} scored 0–6 · ${cur.detractors7to8} scored 7–8`} />
+            <KpiCard label={`Detractors (0–8) · ${data.week.tag}`} value={String(cur.detractors)} sub={`of which ${cur.detractors0to6} scored 0–6 · ${cur.detractors7to8} scored 7–8`} />
             <KpiCard label="% of surveys" value={cur.n ? `${((100 * cur.detractors) / cur.n).toFixed(1)}%` : '—'} n={cur.n} />
             <KpiCard label="SM follow-up documented" value={<>{documented}<span className="font-sans text-sm font-normal text-muted"> of {v.rows.length}</span></>}
               sub={`${v.rows.filter((r) => r.followUp === 'Email only').length} email only · ${v.rows.filter((r) => r.followUp === 'Missing').length} missing from the follow-up file`} />
@@ -190,11 +190,11 @@ export function Detractors() {
             </Card>
           </div>
 
-          <Card title={`Detractors · FW${data.week.fw}`}>
+          <Card title={`Detractors · ${data.week.tag}`}>
             {!presentation && v.rows.length > 0 && <p className="mb-2 text-xs text-muted"><strong className="text-ink">Email SM</strong> on any row drafts the store manager email (customer, phone, associate, Job ID, exact comment, score) to copy into Outlook.</p>}
             <DataTable
               rows={filtered} columns={cols} getRowId={(r) => r.id} initialSort={[{ id: 'score', desc: false }]}
-              exportName={`Detractors_FW${data.week.fw}`} maxHeight={680} empty="No detractors match these filters."
+              exportName={`Detractors_${data.week.wholeYear ? `FY_FW1-${data.week.fw}` : `FW${data.week.fw}`}`} maxHeight={680} empty="No detractors match these filters."
               rowClassName={(r) => (r.overdue ? 'bg-surveys-soft/40' : undefined)}
               toolbar={
                 <>

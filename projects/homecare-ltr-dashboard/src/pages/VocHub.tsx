@@ -76,7 +76,7 @@ export function VocHub() {
   const m = useMemo(() => {
     if (!data) return null;
     const { ds, week, ltr } = data;
-    const p = period(week.fw, WEEKS);
+    const p = period(week.fw, week.wholeYear ? week.fw : WEEKS);
     const cur = inWeeks(ltr, p.from, p.to), prior = inWeeks(ltr, p.priorFrom, p.priorTo);
     const sl = (xs: SurveyRecord[]) => (slice ? withTheme(xs, ds.tags, slice.id) : xs);
     const curS = sl(cur), priorS = sl(prior);
@@ -130,7 +130,7 @@ export function VocHub() {
         <div>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-ink">HomeCare+ Voice of Customer Hub</h1>
           <p className="mt-0.5 text-sm text-muted">
-            {m ? `Last ${WEEKS} weeks · FW${m.p.from}–FW${m.p.to}` : `Last ${WEEKS} weeks`} · {where}
+            {m ? (data?.week.wholeYear ? `Fiscal year to date · FW${m.p.from}–FW${m.p.to}` : `Last ${WEEKS} weeks · FW${m.p.from}–FW${m.p.to}`) : `Last ${WEEKS} weeks`} · {where}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

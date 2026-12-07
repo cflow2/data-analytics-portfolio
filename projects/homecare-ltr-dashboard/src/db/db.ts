@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import type { TrackerCase } from '@/domain/tracker';
+import type { RecognitionRecord } from '@/domain/recognition';
 import type {
   SurveyRecord, AppointmentRecord, FollowUpRecord, SubscriptionWeek, SubscriptionDay, SubscriptionSnapshot, LeadRecord, AttributeWeekly, StoreRecord, ThemeTag, OriginalText,
   ImportedFile, WeekMeta, LeadershipQuestion, KV, MedalliaTopic,
@@ -20,6 +21,8 @@ export class HomeCareDB extends Dexie {
   leads!: EntityTable<LeadRecord, 'id'>;
   /** Detractor Tracker cases (one per 0–8 survey, keyed by Survey ID) */
   trackerCases!: EntityTable<TrackerCase, 'id'>;
+  /** InVested recognitions drafted, sent or skipped (keyed by Survey ID) */
+  recognitions!: EntityTable<RecognitionRecord, 'id'>;
   attributeWeekly!: EntityTable<AttributeWeekly, 'id'>;
   /** Medallia Text Analytics topics by fiscal week and division (comparison only) */
   medalliaTopics!: EntityTable<MedalliaTopic, 'id'>;
@@ -72,13 +75,15 @@ export class HomeCareDB extends Dexie {
     this.version(7).stores({ leads: 'id, date, fw, storeNo' });
     // v8: the in-app Detractor Tracker
     this.version(8).stores({ trackerCases: 'id, ll, fw, storeNo, status' });
+    // v9: InVested recognitions
+    this.version(9).stores({ recognitions: 'id, fw, status' });
   }
 }
 
 export const db = new HomeCareDB();
 
 export const DATA_TABLES = [
-  'surveys', 'appointments', 'subscriptionWeeks', 'subscriptionSnapshots', 'subscriptionDays', 'leads', 'trackerCases', 'medalliaTopics', 'followups', 'attributeWeekly', 'stores', 'tags', 'originals', 'files',
+  'surveys', 'appointments', 'subscriptionWeeks', 'subscriptionSnapshots', 'subscriptionDays', 'leads', 'trackerCases', 'recognitions', 'medalliaTopics', 'followups', 'attributeWeekly', 'stores', 'tags', 'originals', 'files',
   'weeks', 'questions', 'kv',
 ] as const;
 export type DataTable = (typeof DATA_TABLES)[number];

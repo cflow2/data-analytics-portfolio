@@ -52,12 +52,16 @@ export function FilterBar() {
 
   const weekOptions = useMemo(() => {
     const ws = Array.from({ length: 52 }, (_, i) => i + 1);
-    return ws.map((w) => ({ value: String(w), label: `${weekInfo(w, fyStart).label}${week.weeks.includes(w) ? '' : ' · no data'}` })).reverse();
+    const latest = week.weeks.filter((w) => w <= 52).pop();
+    return [
+      { value: 'fy', label: `Whole fiscal year to date${latest ? ` (FW1–FW${latest})` : ''}` },
+      ...ws.map((w) => ({ value: String(w), label: `${weekInfo(w, fyStart).label}${week.weeks.includes(w) ? '' : ' · no data'}` })).reverse(),
+    ];
   }, [fyStart, week.weeks]);
 
   return (
     <div className="grid grid-cols-2 items-end gap-2 border-b border-border bg-surface/95 px-3 py-2.5 backdrop-blur md:sticky md:top-0 md:z-20 md:flex md:flex-wrap md:gap-3 md:px-6">
-      <Select label="Fiscal week" value={String(week.fw)} onChange={(v) => setF({ fw: Number(v) })} options={weekOptions} className="col-span-2 w-full md:w-[318px]" />
+      <Select label="Fiscal week" value={week.wholeYear ? 'fy' : String(week.fw)} onChange={(v) => setF(v === 'fy' ? { fw: null, fy: true } : { fw: Number(v), fy: false })} options={weekOptions} className="col-span-2 w-full md:w-[318px]" />
       <Select<CompareTo>
         label="Compare to" value={f.compare} onChange={(v) => setF({ compare: v })}
         options={[{ value: 'prior', label: 'Prior week' }, { value: 'avg4', label: '4-week avg' }, { value: 'fytd', label: 'FYTD' }]}

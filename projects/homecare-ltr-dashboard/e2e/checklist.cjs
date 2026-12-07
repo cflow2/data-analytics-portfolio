@@ -32,7 +32,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Single file opens from file://', (await page.title()).includes('HomeCare+'));
   // Empty states: with nothing loaded, every data screen names the files to upload.
   const emptyMissing = [];
-  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/tracker', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/ask']) {
+  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/tracker', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/invested', '/ask']) {
     await page.goto(url + '#' + r); await page.waitForTimeout(500);
     const body = await main();
     if (!/Go to Data Manager|Upload these files|Nothing is loaded|No data/i.test(body) || /This screen hit a problem/.test(body)) emptyMissing.push(r);
@@ -154,10 +154,26 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Detractor Tracker: inbox, Log all, Contacted On marks a case contacted, Copy rows in the Tracker order',
     trOk1 && rowsBefore > 0 && contacted === 1 && /Copied \d+ rows? in the Tracker's column order/.test(tr) && /Not yet logged\s*0/.test(tr), `rows ${rowsBefore}, contacted ${contacted}`);
 
+  // 4c3. InVested: suggestions with chips, a paste-ready recognition, copy and mark sent
+  await page.goto(url + '#/invested?fw=40'); await page.waitForTimeout(800);
+  let inv = await main();
+  const invText = await page.locator('main textarea').first().inputValue().catch(() => '');
+  await page.locator('main button:has-text("Copy recognition")').first().click(); await page.waitForTimeout(300);
+  const invCopied = /Copied\. Paste it into InVested/.test(await main());
+  await page.locator('main button:has-text("Mark as sent")').first().click(); await page.waitForTimeout(600);
+  inv = await main();
+  check('InVested: picks 9–10 surveys, writes a recognition (key points, HomeCare+ impact, thank-you), copies and records it as sent',
+    /Thank you, .+, for representing HomeCare\+/.test(invText) && /HomeCare\+/.test(invText) && invText.length <= 2000 && invCopied && /Sent and skipped · [1-9]/.test(inv) && /Sent \w{3} \d/.test(inv), invText.slice(0, 120));
+
+  // 4c4. Whole fiscal year in the week selector
+  await page.goto(url + '#/command?fw=fy'); await page.waitForTimeout(800);
+  const fyText = await main();
+  check('Week selector: whole fiscal year pools FW1 to the latest week', /FY to date \(FW1–FW\d+\)/.test(fyText), (fyText.match(/FY to date \(FW1–FW\d+\)/) ?? [''])[0]);
+
   // 4d. Insights for other teams (evidence-gated) and the week outlook
   await page.goto(url + '#/insights'); await page.waitForTimeout(800);
   const insText = await main();
-  const insFlags = { outlook: /Will FW\d+ finish at 93\?/.test(insText), pct: /% chance|\d+%\s*(Likely|Leaning|Toss|Unlikely)/.test(insText), friction: /Friction hidden in 9s and 10s/i.test(insText), where: /Where detractors come from/i.test(insText), teams: /For other teams/i.test(insText), brief: await page.locator('button:has-text("Copy brief")').count(), pts: /LTR points at stake · FYTD/i.test(insText), wbr: await page.locator('button:has-text("Copy for WBR")').count(), chip: /WBR · /i.test(insText), canvas: await page.locator('main canvas').count(), luke: /lukewarm 7s and 8s/i.test(insText) };
+  const insFlags = { outlook: /Will FW\d+ finish at 93\?/.test(insText), pct: /% chance|\d+%\s*(Likely|Leaning|Toss|Unlikely)/.test(insText), friction: /Friction hidden in 9s and 10s/i.test(insText), where: /Where detractors come from/i.test(insText), teams: /For other teams/i.test(insText), brief: await page.locator('button:has-text("Copy brief")').count(), pts: /LTR points at stake · FYTD/i.test(insText), asks: /What members ask for · top \d+/.test(insText), emerging: /Emerging topics · new in FW\d+/.test(insText), wbr: await page.locator('button:has-text("Copy for WBR")').count(), chip: /WBR · /i.test(insText), canvas: await page.locator('main canvas').count(), luke: /lukewarm 7s and 8s/i.test(insText) };
   check('Insights (graphical): outlook, LTR points chart, 7–8 lever, friction, store vs program, WBR-tagged team cards with sparklines, Copy for WBR',
     Object.values(insFlags).every((x) => (typeof x === 'number' ? x > 0 : x)) && insFlags.wbr === 1 && insFlags.canvas >= 2,
     (insText.match(/Will FW\d+ finish[^\n]*\n[^\n]*\n[^\n]*/) ?? [''])[0].replace(/\n/g, ' '));

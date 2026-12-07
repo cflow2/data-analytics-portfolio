@@ -19,6 +19,9 @@ import { useChartTokens, type ChartTokens } from '@/components/charts/tokens';
 import { PageGate } from '@/components/ui/PageGate';
 import { Button, Card, PageHeader, cx } from '@/components/ui/primitives';
 import { RedactedText } from '@/components/data/RedactedText';
+import { memberRequests } from '@/analytics/memberRequests';
+import { emergingTopics } from '@/analytics/emerging';
+import { EmergingTopicsCard, MemberRequestsCard } from '@/components/insights/RequestsAndEmerging';
 
 const DIV = (d: string) => d.charAt(0) + d.slice(1).toLowerCase();
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -43,11 +46,14 @@ export function Insights() {
     const stores = data.geoFiltered ? new Set(data.ltr.map((s) => s.storeNo)) : null;
     const appts = [...data.ds.appointments.values()].filter((a) => !stores || (a.storeNo && stores.has(a.storeNo)));
     const sig = appointmentSignals(data.ltr, appts, data.ds.surveys);
-    return { ins, outlook, callbacks, sig, wbr: [...wbrLines(ins, outlook, data.benchmark), ...apptWbrLines(sig)] };
+    const fy = data.ltr.filter((s) => s.fw >= 1 && s.fw <= data.week.fw);
+    const requests = memberRequests(fy, data.week.fw, data.ds.tags);
+    const emerging = emergingTopics(data.ltr.filter((s) => s.fw <= data.week.fw), data.ds.tags, data.week.fw);
+    return { ins, outlook, callbacks, sig, requests, emerging, wbr: [...wbrLines(ins, outlook, data.benchmark), ...apptWbrLines(sig)] };
   }, [data, fyStart]);
 
   if (!data || !v) return <><PageHeader title={sc.title} subtitle={sc.subtitle} /><PageGate screen={sc} loading={loading} error={error} empty={false}>{null}</PageGate></>;
-  const { ins, outlook, callbacks, wbr, sig } = v;
+  const { ins, outlook, callbacks, wbr, sig, requests, emerging } = v;
   const lbl = (no: string) => storeLabel(no, data.ds.stores);
 
   return (
@@ -76,6 +82,11 @@ export function Insights() {
           <div className="grid grid-cols-2 gap-3">
             <FrictionCard ins={ins} />
             <ConcentrationCard ins={ins} />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div className="col-span-2"><MemberRequestsCard rows={requests} fromFw={1} toFw={data.week.fw} lbl={lbl} /></div>
+            <EmergingTopicsCard topics={emerging} fw={data.week.fw} lbl={lbl} />
           </div>
 
           <h2 className="pt-1 font-display text-base font-semibold">For other teams, by WBR section</h2>

@@ -38,8 +38,8 @@ export const SERVICES: ServiceDef[] = [
   { id: 'septic', label: 'Septic', re: /\bseptic\b/i },
 ];
 
-const ASK = /\b(wish|would (love|like)|would be (nice|great|helpful)|hope (you|they|it)|please (add|include|consider)|should (include|cover|add|offer)|add(ing|ed)? (more|a|the)?\s*(service|option)|more services|(could|can) you (add|include|offer)|need(ed)? (help|someone)|offer (more|other))/i;
-const NOT_COVERED = /\b(not covered|isn'?t covered|wasn'?t covered|aren'?t covered|weren'?t covered|not included|isn'?t included|excluded|exclusions?|couldn'?t (do|service|clean)|could not (do|service|clean)|can'?t (do|service|clean)|cannot (do|service|clean)|wouldn'?t (do|service|clean)|would not (do|service|clean)|won'?t (do|service|clean)|didn'?t (do|service|clean)|not (able|allowed) to|skipped|not part of)\b/i;
+export const ASK = /\b(wish|would (love|like)|would be (nice|great|helpful)|hope (you|they|it)|please (add|include|consider)|should (include|cover|add|offer)|add(ing|ed)? (more|a|the)?\s*(service|option)|more services|(could|can) you (add|include|offer)|need(ed)? (help|someone)|offer (more|other))/i;
+export const NOT_COVERED = /\b(not covered|isn'?t covered|wasn'?t covered|aren'?t covered|weren'?t covered|not included|isn'?t included|excluded|exclusions?|couldn'?t (do|service|clean)|could not (do|service|clean)|can'?t (do|service|clean)|cannot (do|service|clean)|wouldn'?t (do|service|clean)|would not (do|service|clean)|won'?t (do|service|clean)|didn'?t (do|service|clean)|not (able|allowed) to|skipped|not part of)\b/i;
 
 export type MentionKind = 'asked' | 'not-covered';
 export interface ServiceMention { survey: SurveyRecord; kind: MentionKind }

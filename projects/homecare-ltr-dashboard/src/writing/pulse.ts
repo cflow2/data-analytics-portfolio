@@ -1,7 +1,8 @@
 /**
  * HomeCare+ Daily Pulse: a spoken morning update of at most two minutes (≈300 words at 150 words a minute).
  * Spec: docs/DAILY_PULSE_PROMPT.md. Every number comes from the loaded data and is registered for verification;
- * when something isn't loaded the script says so instead of guessing. On Fridays a week recap is added.
+ * when something isn't loaded the script says so instead of guessing. On Fridays a week recap is added; on Mondays a recap of
+ * the full previous fiscal week (Saturday–Friday).
  * Comments are quoted from the redacted text only; customer names never appear.
  */
 import type { Dataset } from '@/data/dataset';
@@ -91,6 +92,19 @@ export interface PulseFacts {
   /** product leads created in the period and week to date; null when no leads export is loaded */
   leads: LeadsPulse | null;
   hasData: boolean;
+  /** Mondays: the previous fiscal week, Saturday–Friday, in full; null on other days */
+  lastWeek: LastWeekRecap | null;
+}
+
+export interface LastWeekRecap {
+  fw: number;
+  s: LtrSummary;
+  /** the week before it, for the change */
+  prior: LtrSummary;
+  causes: ThemeCount[];
+  /** associates with 2+ promoters and no score below 9 */
+  stars: AssociateStar[];
+  regionsBelow: { region: string; s: LtrSummary }[];
 }
 
 /** Monday covers Saturday–Sunday; any other day covers the day before. */
@@ -240,6 +254,29 @@ export function pulseFacts(ds: Dataset, date: ISODate, benchmark = 93, fyStart?:
     return (!geo.store || l.storeNo === geo.store) && (!geo.region || l.region === geo.region) && (!geo.district || l.district === geo.district) && !geo.division;
   };
   const leads = leadsPulse((ds.leads ?? []).filter(leadKeep), p.from, p.to, ds.leadsThrough ?? null, fyStart);
+
+  // Monday: the previous fiscal week in full (it ended Friday).
+  const meetingFw = fiscalWeek(date, fyStart);
+  let lastWeek: LastWeekRecap | null = null;
+  if (weekday(date) === 1 && meetingFw > 1) {
+    const lw = meetingFw - 1;
+    const xs = ltr.filter((s) => s.fw === lw);
+    const stars = new Map<string, { storeNo: string; promoters: number; surveys: number; below: number }>();
+    for (const s of xs) {
+      if (!s.associate) continue;
+      const v = stars.get(s.associate) ?? { storeNo: s.storeNo, promoters: 0, surveys: 0, below: 0 };
+      v.surveys++; if (s.ltr! >= 9) v.promoters++; else v.below++;
+      stars.set(s.associate, v);
+    }
+    lastWeek = {
+      fw: lw, s: sum(xs), prior: sum(ltr.filter((s) => s.fw === lw - 1)),
+      causes: themeCounts(xs.filter((s) => s.ltr! <= 8)),
+      stars: [...stars].filter(([, v]) => v.promoters >= 2 && v.below === 0).map(([name, v]) => ({ name, storeNo: v.storeNo, promoters: v.promoters, surveys: v.surveys }))
+        .sort((a, b) => b.promoters - a.promoters || a.name.localeCompare(b.name)).slice(0, 3),
+      regionsBelow: countBy(xs, (s) => s.region).map((x) => ({ region: x.key, s: sum(xs.filter((s) => s.region === x.key)) }))
+        .filter((x) => x.s.n >= 10 && x.s.pct !== null && x.s.pct < benchmark).sort((a, b) => a.s.pct! - b.s.pct!).slice(0, 3),
+    };
+  }
   return {
     date, meeting: { fw: fiscalWeek(date, fyStart), day: diffDays(date, weekStart(fiscalWeek(date, fyStart), fyStart)) + 1 }, isFriday: weekday(date) === 5,
     from: p.from, to: p.to, periodLabel: p.label, surveys, period: sum(surveys), prevDay,
@@ -252,7 +289,7 @@ export function pulseFacts(ds: Dataset, date: ISODate, benchmark = 93, fyStart?:
     storeNames: new Map([...ds.stores.values()].map((st) => [st.storeNo, storeCity(st.storeNo, ds.stores)] as const).filter(([, v]) => !!v)),
     damage, wtd, fytd, outlook: weekOutlook(ltr.filter((s) => s.date <= p.to), fw, p.to, benchmark, fyStart), last4, trend: trendOf(last4), promoterHighlights, associateStars, associatesLoaded: (ds.appointments?.size ?? 0) > 0,
     periodCauses, periodUntagged: dets.length - periodCauses.reduce((a, t) => a + t.count, 0), wtdCauses, emerging, missed, overdue, appointmentsToday,
-    regionsBelow, benchmark, watch, subs, leads, hasData: surveys.length > 0 || !!subs || !!leads,
+    regionsBelow, benchmark, watch, subs, leads, hasData: surveys.length > 0 || !!subs || !!leads, lastWeek,
   };
 }
 
@@ -422,6 +459,21 @@ export function pulseDoc(f: PulseFacts): PulseDoc {
     }
     const L = f.leads;
     if (L && L.wtd.leads) add(r, 2, `Leads: **${n(L.wtd.leads)}** this week${L.priorWeekFull ? ` against ${n(L.priorWeekFull.leads)} in FW${L.fw - 1}` : ''}, mostly ${categoryText(L.wtd.byCategory, 2)}.`);
+  }
+
+  // Monday: last week in full (Saturday–Friday).
+  const LW = f.lastWeek;
+  if (LW) {
+    const r = sec(`Last week recap, FW${LW.fw}`);
+    if (LW.s.pct === null) add(r, 1, `FW${LW.fw} has no surveys loaded.`);
+    else {
+      add(r, 1, `FW${LW.fw} finished at **${pct(LW.s)}** on ${plural(LW.s.n, 'survey')}, ${LW.prior.pct === null ? 'with nothing from the week before to compare' : `**${move(LW.s.pct, LW.prior.pct)}** from FW${LW.fw - 1} (${pct(LW.prior)})`}, and **${vsBench(LW.s.pct)}**, with ${plural(LW.s.detractors, 'detractor')}.`);
+      if (LW.causes.length) add(r, 1, `Its detractors were mostly about ${LW.causes.slice(0, 2).map((c) => `**${c.name.toLowerCase()}** (${n(c.count)})`).join(' and ')}.`);
+      if (LW.stars.length) add(r, 2, `Recognition for FW${LW.fw}: ${LW.stars.map((a) => `**${a.name}** (${store(a.storeNo)}, ${plural(a.promoters, 'promoter')})`).join(', ')}, all 9s and 10s.`);
+      add(r, 3, LW.regionsBelow.length ? `Regions below ${f.benchmark} with 10 or more surveys: ${LW.regionsBelow.map((x) => `${x.region} (${pct(x.s)})`).join(', ')}.` : `Every region with 10 or more surveys finished at or above ${f.benchmark}.`);
+    }
+    if (S && S.pace.priorWeek === LW.fw) add(r, 3, `Subscriptions: FW${LW.fw} closed with **${n(S.pace.priorTotal)}** net new.`);
+    if (L && L.priorWeekFull) add(r, 2, `Leads: **${n(L.priorWeekFull.leads)}** in FW${LW.fw}, ${plural(L.priorWeekFull.converted, 'conversion')} so far.`);
   }
 
   // Things to watch today
