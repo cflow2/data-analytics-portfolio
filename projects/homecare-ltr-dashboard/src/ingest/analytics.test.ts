@@ -145,3 +145,26 @@ describe('Medallia Analytics split by week (“Week of 07/26” columns)', () =>
     expect(e.periods[0]).toMatchObject({ date: '2026-11-14', fw: 42, offset: 0 });
   });
 });
+
+describe('Medallia Analytics “HomeCare+ Key Metrics” by week, with Total and Benchmark (made-up numbers)', () => {
+  const W = ['10/31', '11/07', '11/14', '11/21', '11/28', '12/05'];
+  const row = (label: string, base: number) => [label, ...W.map((_, i) => base + i / 2), base + 1, 80];
+  const aoa: unknown[][] = [
+    [null, ...W.map((w) => `Week of ${w}`), 'Total', 'Benchmark'],
+    ['Sample Size', 100, 110, 120, 130, 140, 20, 620, 5],
+    row('Likelihood to Recommend (LTR)', 90), [], ['Drivers of LTR'],
+    row('Project Value', 89), row('Ease of Scheduling Your Project', 85), row('Project Quality', 92), row('Amount of Time It Took to Complete Your Project', 90), row('Ease of Process', 86), row('The Overall HomeCare+ Subscription', 87),
+    [], ['HomeCare+ Associate'], row('Craftsmanship', 94), row('Professionalism', 96), row('Knowledge', 94),
+  ];
+  const p = parseFile(req('Some export name.xlsx', file(aoa), '2026-12-07'));
+  it('Saturday “Week of” columns are exact fiscal weeks; Total and Benchmark are not weeks; the last week is partial', () => {
+    expect(p.candidate?.kind).toBe('medallia-analytics');
+    expect(Object.keys(p.build!.report.weeks).map(Number)).toEqual([40, 41, 42, 43, 44, 45]);
+    const w = p.build!.report.warnings.join(' ');
+    expect(w).not.toMatch(/start \d day/);
+    expect(w).toMatch(/still in progress/);
+    expect(p.build!.attributeWeekly.find((a) => a.fw === 45 && a.attr === 'ltr')).toMatchObject({ pct: 92.5, n: 20 });
+    expect(p.build!.attributeWeekly.filter((a) => a.fw === 40)).toHaveLength(10);
+    expect(p.build!.medalliaRange).toMatchObject({ ltr: 91, n: 620 });
+  });
+});

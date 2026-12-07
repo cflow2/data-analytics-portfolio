@@ -701,7 +701,7 @@ function detectWideAnalytics(sheets: Sheet[], name: string, today: ISODate, fySt
   return null;
 }
 
-function buildAnalyticsWide(ctx: Ctx, w: WideLayout): { aw: AttributeWeekly[]; range: MedalliaRange | null } {
+function buildAnalyticsWide(ctx: Ctx, w: WideLayout, today: ISODate = todayISO()): { aw: AttributeWeekly[]; range: MedalliaRange | null } {
   const body = w.sheet.rows.slice(w.headerIndex + 1);
   const sizeRow = body.find((r) => r && /sample size|^n$|responses/i.test(rowLabel(r)));
   const size = (col: number) => (sizeRow ? parseNumber(sizeRow[col]) : null);
@@ -780,8 +780,9 @@ function buildAnalyticsWide(ctx: Ctx, w: WideLayout): { aw: AttributeWeekly[]; r
     const off = weekCols.find((p) => p.offset);
     if (off) ctx.report.warnings.push(`Medallia's weeks start ${off.offset! > 0 ? `${off.offset} day${off.offset === 1 ? '' : 's'} after` : `${-off.offset!} day${off.offset === -1 ? '' : 's'} before`} the fiscal week (fiscal weeks run Sat–Fri). Each “Week of” column was assigned to the fiscal week sharing most of its days (${7 - Math.abs(off.offset!)} of 7), so weekly values can differ slightly from fiscal-week totals. For exact fiscal weeks, export the Analytics report split by day.`);
     const lastCol = weekCols[weekCols.length - 1];
-    const ref = dateFromFileName(ctx.fileName);
-    if (ref && lastCol.end! >= ref) ctx.report.warnings.push(`The last column (week of ${monthDay(lastCol.date!)}, FW${lastCol.fw}) was still in progress when exported, so it covers only part of the week.`);
+    // Export date from the file name; a renamed file falls back to today (a week not over today wasn't over at export either).
+    const ref = dateFromFileName(ctx.fileName) ?? today;
+    if (lastCol.end! >= ref) ctx.report.warnings.push(`The last column (week of ${monthDay(lastCol.date!)}, FW${lastCol.fw}) was still in progress when exported, so it covers only part of the week.`);
   }
   if (weeks.length > 1 || w.periods.some((p) => p.date)) {
     const isDay = (p: PeriodCol) => !!p.date && !p.week && !p.month;
@@ -896,7 +897,7 @@ export function parseFile(req: ParseRequest): ParsedFile {
       if (wide && (!cand || cand.missing.length > 0)) {
         const report = newReport('medallia-analytics');
         const ctx: Ctx = { fileName: req.name, fyStart: req.fyStart, rules: req.rules, salt: req.salt, originals: [], report };
-        const { aw, range } = buildAnalyticsWide(ctx, wide);
+        const { aw, range } = buildAnalyticsWide(ctx, wide, req.today ?? todayISO());
         return {
           ...base,
           candidate: { kind: 'medallia-analytics', sheet: wide.sheet.name, headerIndex: wide.headerIndex, map: {}, missing: [], score: 99 },
