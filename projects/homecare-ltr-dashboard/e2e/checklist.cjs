@@ -32,7 +32,7 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   check('Single file opens from file://', (await page.title()).includes('HomeCare+'));
   // Empty states: with nothing loaded, every data screen names the files to upload.
   const emptyMissing = [];
-  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/tracker', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/invested', '/ask']) {
+  for (const r of ['/', '/command', '/trends', '/regions', '/detractors', '/tracker', '/followup', '/attributes', '/subscriptions', '/insights', '/voc', '/slide', '/pulse', '/invested', '/snapshot', '/ask']) {
     await page.goto(url + '#' + r); await page.waitForTimeout(500);
     const body = await main();
     if (!/Go to Data Manager|Upload these files|Nothing is loaded|No data/i.test(body) || /This screen hit a problem/.test(body)) emptyMissing.push(r);
@@ -165,6 +165,18 @@ const DEMO_PII = ['(555)', '@example.com', 'Jane Sample', 'John Example', 'Pat P
   inv = await main();
   check('InVested: picks 9–10 surveys, writes a recognition (key points, HomeCare+ impact, thank-you), copies and records it as sent',
     /Thank you, .+, for representing HomeCare\+/.test(invText) && /HomeCare\+/.test(invText) && invText.length <= 2000 && /^Associate Name from the appointment file, matched by Appointment ID \S+/.test(invSource) && invCopied && /Sent and skipped · [1-9]/.test(inv) && /Sent \w{3} \d/.test(inv), invText.slice(0, 120));
+
+  // 4c5. Director Snapshot: one page, whole program, saved as a self-contained file with no customer details
+  await page.goto(url + '#/snapshot?fw=40&region=' + encodeURIComponent('R1')); await page.waitForTimeout(900);
+  const snapText = await page.innerText('[data-testid="director-snapshot"]');
+  const [snapDl] = await Promise.all([page.waitForEvent('download'), page.click('button:has-text("Save snapshot")')]);
+  const snapPath = path.join(tmp, 'snapshot.html'); await snapDl.saveAs(snapPath);
+  const snapHtml = fs.readFileSync(snapPath, 'utf8');
+  check('Director Snapshot: LTR vs goal, trend, regions, causes, drivers, follow-up, subscriptions, asks, praise; saves one self-contained HTML with no customer details',
+    /Fiscal week 40 · whole program/.test(snapText) && /LTR · FW40/i.test(snapText) && /Regions ·/i.test(snapText) && /What cost LTR points/i.test(snapText) && /Weakest drivers/i.test(snapText)
+      && /documented|Load the follow-up/.test(snapText) && /net new in FW40|Load the subscription/.test(snapText) && /Associates members praised/i.test(snapText)
+      && snapDl.suggestedFilename() === 'HomeCare_Director_Snapshot_FW40.html' && /data-testid="director-snapshot"/.test(snapHtml) && !/<script/i.test(snapHtml)
+      && !DEMO_PII.some((x) => snapHtml.includes(x)) && !/555-\d{3}-\d{4}/.test(snapHtml), `${Math.round(snapHtml.length / 1024)} KB`);
 
   // 4c4. Whole fiscal year in the week selector
   await page.goto(url + '#/command?fw=fy'); await page.waitForTimeout(800);

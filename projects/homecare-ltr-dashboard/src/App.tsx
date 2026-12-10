@@ -8,6 +8,7 @@ import { LtrTrends } from '@/pages/LtrTrends';
 import { RegionalDrilldown } from '@/pages/RegionalDrilldown';
 import { Detractors } from '@/pages/Detractors';
 import { FollowupAging } from '@/pages/FollowupAging';
+import { DirectorSnapshot } from '@/pages/DirectorSnapshot';
 import { Invested } from '@/pages/Invested';
 import { DetractorTracker } from '@/pages/DetractorTracker';
 import { Attributes } from '@/pages/Attributes';
@@ -23,7 +24,7 @@ import { SCREENS } from '@/screens';
 
 const BUILT: Record<string, () => JSX.Element> = {
   '/': VocHub, '/command': CommandCenter, '/trends': LtrTrends, '/regions': RegionalDrilldown, '/detractors': Detractors, '/tracker': DetractorTracker, '/followup': FollowupAging, '/attributes': Attributes,
-  '/voc': VocThemes, '/insights': Insights, '/review': ReviewQueue, '/ask': Ask, '/slide': LtrSlide, '/subscriptions': Subscriptions, '/pulse': DailyPulse, '/invested': Invested,
+  '/voc': VocThemes, '/insights': Insights, '/review': ReviewQueue, '/ask': Ask, '/slide': LtrSlide, '/subscriptions': Subscriptions, '/pulse': DailyPulse, '/invested': Invested, '/snapshot': DirectorSnapshot,
   '/data': DataManager, '/settings': Settings,
 };
 
