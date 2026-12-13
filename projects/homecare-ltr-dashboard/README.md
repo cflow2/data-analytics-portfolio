@@ -397,9 +397,9 @@ Each comparison says whether the gap is bigger than 2 standard errors ("bigger t
 ## Director Snapshot
 
 **Director Snapshot** (Deliver) puts the whole program on one page for directors. Pick the week in the Fiscal week selector; region, store and associate filters don't apply. **Save snapshot (.html)** writes one self-contained file (`HomeCare_Director_Snapshot_FW<n>.html`) with the week's numbers built in. It has no scripts, no customer names or contact details, and opens in any browser. Press Ctrl+P in it for a one-page landscape PDF. Share it by email or Teams, not a public link.
-- **LTR:** Medallia's number when the Analytics export covers the week (the number directors know), else the Tracker; the source is printed. It shows the change vs last week, the gap to goal, year to date (a Medallia range from FW1, else the Tracker) and the Tracker figure for the same week.
-- **LTR by week:** 8 weeks against the goal line; weeks below goal in orange.
-- **Regions:** last 4 weeks pooled (a single week has too few surveys per region), vs the 4 weeks before; only regions with 20+ surveys are ranked. Shows how many are at or above goal and lists up to 6 below it.
+- **LTR:** Medallia's number when the Analytics export covers the week (the number directors know), else the Tracker; the source is printed. It shows the change vs last week, the gap to the 93 benchmark, year to date (a Medallia range from FW1, else the Tracker) and the Tracker figure for the same week.
+- **LTR by week:** 8 weeks against the 93 benchmark line; weeks below it in orange.
+- **Regions:** last 4 weeks pooled (a single week has too few surveys per region), vs the 4 weeks before; only regions with 20+ surveys are ranked. Shows how many are at or above 93 and lists up to 6 below it.
 - **What cost LTR points:** the top 3 themes of 0–8 comments, points lost, last week's figure and one redacted quote each (quotes with a redaction token are skipped).
 - **Weakest drivers:** the two lowest of the nine Medallia driver scores, with the change vs last week (needs the Analytics export).
 - **Detractor follow-up:** % documented and overdue (needs the follow-up file). **Subscriptions:** net new, in store and fiscal year to date (needs the subscription file).

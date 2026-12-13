@@ -83,7 +83,7 @@ function Trend({ pts, goal }: { pts: LtrPoint[]; goal: number }) {
   const y = (v: number) => H - P - ((v - lo) * (H - 2 * P)) / (hi - lo);
   const line = pts.map((p, i) => (p.pct === null ? '' : `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.pct).toFixed(1)}`)).join(' ');
   return (
-    <svg viewBox={`0 0 ${W} ${H + 16}`} className="h-auto w-full" role="img" aria-label={`LTR by week: ${pts.map((p) => `FW${p.fw} ${f1(p.pct)}`).join(', ')}; goal ${goal}`}>
+    <svg viewBox={`0 0 ${W} ${H + 16}`} className="h-auto w-full" role="img" aria-label={`LTR by week: ${pts.map((p) => `FW${p.fw} ${f1(p.pct)}`).join(', ')}; benchmark ${goal}`}>
       <line x1={P} x2={W - P} y1={y(goal)} y2={y(goal)} stroke="currentColor" className="text-muted" strokeDasharray="3 3" strokeWidth="1" />
       <text x={W - 2} y={y(goal) + 3} textAnchor="end" fontSize="10" fill="currentColor" className="text-muted">{goal}</text>
       <path d={line} fill="none" stroke="currentColor" className="text-calls" strokeWidth="2" />
@@ -111,7 +111,7 @@ function SnapshotView({ s }: { s: Snapshot }) {
       <header className="flex flex-wrap items-end justify-between gap-2 border-b border-border pb-3">
         <div>
           <h1 className="font-display text-xl font-semibold">HomeCare+ LTR · Director Snapshot</h1>
-          <p className="text-sm text-muted">Fiscal week {s.fw} · whole program · goal {s.goal}</p>
+          <p className="text-sm text-muted">Fiscal week {s.fw} · whole program · benchmark {s.goal}</p>
         </div>
         <p className="text-xs text-muted">LTR = % of members rating 9–10 · source: {s.ltr.source === 'Medallia' ? 'Medallia Analytics' : 'LTR Tracker surveys'}</p>
       </header>
@@ -122,12 +122,12 @@ function SnapshotView({ s }: { s: Snapshot }) {
             <span className={cx('font-display text-4xl font-semibold tnum', gap !== null && gap < 0 ? 'text-neg' : 'text-ink')}>{f1(s.ltr.pct)}</span>
             <span className={cx('text-sm font-medium tnum', tone(d))}>{sgn(d)} vs FW{s.fw - 1}</span>
           </div>
-          <p className="mt-1 text-sm tnum">{gap === null ? '' : gap >= 0 ? `${f1(gap)} pts above goal` : `${f1(-gap)} pts below goal`} · {s.ltr.n.toLocaleString('en-US')} surveys</p>
+          <p className="mt-1 text-sm tnum">{gap === null ? '' : gap >= 0 ? `${f1(gap)} pts above the ${s.goal} benchmark` : `${f1(-gap)} pts below the ${s.goal} benchmark`} · {s.ltr.n.toLocaleString('en-US')} surveys</p>
           {s.ytd && <p className="mt-1 text-sm tnum">Year to date <strong>{f1(s.ytd.pct)}</strong> on {s.ytd.n.toLocaleString('en-US')} (FW{s.ytd.from}–FW{s.fw}{s.ytd.source === 'Tracker' ? ', Tracker' : ''})</p>}
           {s.ltr.source === 'Medallia' && s.trackerWeek.n > 0 && <p className="mt-1 text-[11px] text-muted tnum">Tracker for the same week: {f1(s.trackerWeek.pct)} on {s.trackerWeek.n} (Medallia counts slightly differently).</p>}
           {mixed && <p className="mt-1 text-[11px] text-muted">FW{s.fw - 1} is from the {s.prior!.source}.</p>}
         </Card>
-        <Card title={`LTR by week · dashed line = goal ${s.goal}`} className="snap-span md:col-span-2">
+        <Card title={`LTR by week · dashed line = ${s.goal} benchmark`} className="snap-span md:col-span-2">
           <Trend pts={s.trend} goal={s.goal} />
         </Card>
       </div>
